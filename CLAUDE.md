@@ -9,6 +9,7 @@
 
 ## Git
 
+- Schema changes: edit `packages/db/src/schema`, run `pnpm db:generate`, commit the generated migration. RLS/grants for new user tables go in a migration and in `USER_TABLES` of `rls.int.test.ts`.
 - Conventional commits, one sub-phase or smaller per commit: `feat(api): phase 1.3 auth & sessions`.
 - Commits are authored by the repo owner only. Never add `Co-Authored-By`, "Generated with", or any AI attribution to commits or PRs.
 - Never commit secrets (`.env*`, keys, `*.pem`). Migrations are forward-only; never edit an applied one.

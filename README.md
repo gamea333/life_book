@@ -17,7 +17,8 @@ Requirements: Node 26, pnpm, Docker.
 ```bash
 pnpm install
 cp .env.example .env
-pnpm infra:up        # Postgres (pgvector), Redis, Mailpit
+pnpm infra:up        # Postgres 18 (pgvector), Redis, Mailpit
+pnpm db:migrate      # apply migrations
 pnpm dev             # API on :4000, worker
 ```
 
@@ -28,7 +29,7 @@ pnpm dev             # API on :4000, worker
 | http://localhost:4000/docs    | API reference (dev only)     |
 | http://localhost:8025         | Mailpit (captured emails)    |
 
-Checks: `pnpm lint && pnpm typecheck && pnpm test`.
+Checks: `pnpm lint && pnpm typecheck && pnpm test` (integration tests start throwaway containers, so Docker must be running).
 
 ## Repository layout
 

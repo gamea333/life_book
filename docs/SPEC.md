@@ -2,7 +2,7 @@
 ## Complete Project Specification, Architecture & Phased Build Plan
 
 > **Working name:** Lifebook (rename freely; search-replace `lifebook`).
-> **Version:** 1.1 — December 2026 (see Changelog at the end)
+> **Version:** 1.2 — December 2026 (see Changelog at the end)
 > **Goal:** A production-grade, privacy-first, AI-assisted multi-diary platform that is **web-first now**, **mobile-app (APK) ready by design**, runs on **₹0 / free tiers**, and is strong enough to showcase on a resume.
 
 ---
@@ -272,7 +272,7 @@ Format: **ID — story** → acceptance criteria.
 | Validation | **Zod** + `fastify-type-provider-zod` | One schema → validation + types + OpenAPI |
 | API docs | **@fastify/swagger + Scalar UI** | OpenAPI 3.1 generated from Zod |
 | ORM / migrations | **Drizzle ORM + drizzle-kit** | SQL-first, typed, supports pgvector & raw SQL for RLS |
-| Database | **PostgreSQL 17 + pgvector** (`pgvector/pgvector:pg17` image) | Relational + vectors + full-text in one DB |
+| Database | **PostgreSQL 18 + pgvector** (`pgvector/pgvector:pg18` image; native `uuidv7()`) | Relational + vectors + full-text in one DB |
 | Cache / queue backend | **Redis 7** (or Valkey) | Rate limits, BullMQ, caching, pub/sub for SSE |
 | Job queue | **BullMQ** + Postgres **outbox** table | Reliable, retries, backoff, DLQ, repeatable jobs |
 | Object storage | **S3 API**: MinIO locally (or Garage), **Cloudflare R2** in prod | Free egress, S3-compatible |
@@ -381,7 +381,7 @@ flowchart LR
     API[API service - Fastify]
     WK[Worker service - BullMQ consumers]
     SCH[Scheduler - repeatable jobs]
-    PG[(PostgreSQL 17 + pgvector)]
+    PG[(PostgreSQL 18 + pgvector)]
     RD[(Redis)]
     LM[Local models: e5 embeddings, whisper.cpp, Ollama]
   end
@@ -646,7 +646,7 @@ lifebook/
 
 ## 11. Data Model (Database Schema)
 
-All tables: `id uuid primary key` (UUIDv7 preferred for time-ordering; client-generated where noted), `created_at timestamptz default now()`, `updated_at timestamptz`. Encrypted columns are `bytea` named `*_enc` holding `nonce || ciphertext || tag` with `key_version int` stored alongside.
+All tables: `id uuid primary key` (UUIDv7 via Postgres 18 `uuidv7()` default; clients may supply their own), `created_at timestamptz default now()`, `updated_at timestamptz`. Encrypted columns are `bytea` named `*_enc` holding `nonce || ciphertext || tag` with `key_version int` stored alongside.
 
 ### 11.1 Identity & sessions
 ```
@@ -762,7 +762,8 @@ idempotency_keys
 ```sql
 ALTER TABLE entries ENABLE ROW LEVEL SECURITY;
 CREATE POLICY entries_owner ON entries
-  USING (user_id = current_setting('app.user_id')::uuid);
+  USING (user_id = app_current_user_id()) WITH CHECK (user_id = app_current_user_id());
+-- app_current_user_id() = NULLIF(current_setting('app.user_id', true), '')::uuid  → unset means no rows.
 -- Same for every user-owned table.
 -- API sets `SET LOCAL app.user_id = '<id>'` at the start of each transaction.
 -- Workers use a dedicated role; they also SET LOCAL app.user_id per job.
@@ -1253,7 +1254,7 @@ Phase 7  v2 features ......................... ongoing
 #### 1.1 Database, migrations & RLS
 **Goal:** Full schema (Section 11) with migrations, RLS, seed.
 **Tasks**
-- Drizzle schema for all v1 tables; enable `pgvector`, `citext`, `pgcrypto` extensions.
+- Drizzle schema for all v1 tables; enable `vector` and `citext` extensions (`pgcrypto` not needed on Postgres 18).
 - Roles: `lifebook_owner` (migrations, BYPASSRLS), `lifebook_app` (API/worker, RLS enforced).
 - RLS policies for every user-owned table using `app.user_id`.
 - DB helper `withUser(userId, tx => …)` that runs `SET LOCAL app.user_id`.
@@ -1929,4 +1930,5 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context → Decision �
 
 | Version | Date | Change |
 |---|---|---|
+| 1.2 | 2026-12-11 | Postgres 18 (native `uuidv7()`); RLS via `app_current_user_id()` (fail-closed); pre-auth lookups planned as SECURITY DEFINER functions (ADR 0003); dev seed moved to 1.4 (needs crypto). |
 | 1.1 | 2026-12-11 | Node 26 LTS; crypto (1.2) now precedes auth (1.3) because registration creates the DEK; RLS `FORCE` + transaction rule; single API replica hosting the query embedder; no silence trimming in v1; A1 enumeration decision; build order grouped into milestones (see `docs/PROGRESS.md`). |
