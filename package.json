@@ -1,0 +1,30 @@
+{
+  "name": "lifebook",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.28.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "infra:up": "docker compose -f infra/docker/compose.dev.yml up -d --wait",
+    "infra:down": "docker compose -f infra/docker/compose.dev.yml down",
+    "prepare": "lefthook install"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@lifebook/config": "workspace:*",
+    "eslint": "^10.16.0",
+    "lefthook": "^2.3.2",
+    "prettier": "^3.10.2",
+    "turbo": "^2.11.14",
+    "typescript": "~6.0.3"
+  }
+}

@@ -2,8 +2,8 @@
 
 One file per decision: `NNNN-short-title.md`, using the template below. ADRs are written when the decision is implemented; the planned list is in `docs/SPEC.md` Section 26.
 
-| # | Title | Status |
-|---|---|---|
+| #                                   | Title                                  | Status   |
+| ----------------------------------- | -------------------------------------- | -------- |
 | [0001](0001-typescript-monorepo.md) | TypeScript monorepo (pnpm + Turborepo) | Accepted |
 
 ## Template
@@ -15,11 +15,14 @@ One file per decision: `NNNN-short-title.md`, using the template below. ADRs are
 - Date: YYYY-MM-DD
 
 ## Context
+
 What forces are at play.
 
 ## Decision
+
 What we decided.
 
 ## Consequences
+
 What becomes easier, what becomes harder.
 ```
