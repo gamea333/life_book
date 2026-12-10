@@ -18,7 +18,8 @@
     "prepare": "lefthook install",
     "db:migrate": "pnpm --filter @lifebook/db db:migrate",
     "db:generate": "pnpm --filter @lifebook/db db:generate",
-    "db:seed": "pnpm --filter @lifebook/api seed"
+    "db:seed": "pnpm --filter @lifebook/api seed",
+    "storage:setup": "pnpm --filter @lifebook/storage storage:setup"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

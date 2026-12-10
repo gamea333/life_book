@@ -1,0 +1,165 @@
+import {
+  AbortMultipartUploadCommand,
+  CompleteMultipartUploadCommand,
+  CreateMultipartUploadCommand,
+  DeleteObjectCommand,
+  HeadBucketCommand,
+  HeadObjectCommand,
+  ListPartsCommand,
+  S3Client,
+  S3ServiceException,
+  UploadPartCommand,
+} from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import type { StorageConfig } from './storage-config';
+
+export interface UploadedPart {
+  partNumber: number;
+  sizeBytes: number;
+  etag: string;
+}
+
+const isS3Error = (error: unknown, ...names: string[]) =>
+  error instanceof S3ServiceException &&
+  (names.includes(error.name) || names.includes(String(error.$metadata.httpStatusCode)));
+
+function s3Client(config: StorageConfig, endpoint: string): S3Client {
+  return new S3Client({
+    endpoint,
+    region: config.S3_REGION,
+    forcePathStyle: config.S3_FORCE_PATH_STYLE,
+    credentials: {
+      accessKeyId: config.S3_ACCESS_KEY_ID,
+      secretAccessKey: config.S3_SECRET_ACCESS_KEY,
+    },
+    // The SDK would otherwise sign a checksum of an empty body into presigned part URLs, which
+    // makes every browser upload fail; R2 does not need request checksums either.
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
+  });
+}
+
+/** The object storage operations Lifebook uses, over one bucket. */
+export class ObjectStore {
+  readonly bucket: string;
+  readonly client: S3Client;
+  readonly #presigner: S3Client;
+
+  constructor(config: StorageConfig) {
+    this.bucket = config.S3_BUCKET;
+    this.client = s3Client(config, config.S3_ENDPOINT);
+    this.#presigner = config.S3_PUBLIC_ENDPOINT
+      ? s3Client(config, config.S3_PUBLIC_ENDPOINT)
+      : this.client;
+  }
+
+  async createMultipartUpload(key: string, contentType: string): Promise<string> {
+    const { UploadId } = await this.client.send(
+      new CreateMultipartUploadCommand({ Bucket: this.bucket, Key: key, ContentType: contentType }),
+    );
+    if (!UploadId) throw new Error('Storage did not return an upload id');
+    return UploadId;
+  }
+
+  /** A URL the client PUTs one part's bytes to, without credentials. */
+  presignUploadPart(
+    key: string,
+    uploadId: string,
+    partNumber: number,
+    expiresInSeconds: number,
+  ): Promise<string> {
+    return getSignedUrl(
+      this.#presigner,
+      new UploadPartCommand({
+        Bucket: this.bucket,
+        Key: key,
+        UploadId: uploadId,
+        PartNumber: partNumber,
+      }),
+      { expiresIn: expiresInSeconds },
+    );
+  }
+
+  /** Parts stored so far, by part number; null if the multipart upload no longer exists. */
+  async listParts(key: string, uploadId: string): Promise<UploadedPart[] | null> {
+    const parts: UploadedPart[] = [];
+    let marker: string | undefined;
+    try {
+      for (;;) {
+        const page = await this.client.send(
+          new ListPartsCommand({
+            Bucket: this.bucket,
+            Key: key,
+            UploadId: uploadId,
+            PartNumberMarker: marker,
+          }),
+        );
+        for (const part of page.Parts ?? []) {
+          if (part.PartNumber && part.ETag) {
+            parts.push({ partNumber: part.PartNumber, sizeBytes: part.Size ?? 0, etag: part.ETag });
+          }
+        }
+        if (!page.IsTruncated) break;
+        marker = page.NextPartNumberMarker;
+      }
+    } catch (error) {
+      if (isS3Error(error, 'NoSuchUpload', '404')) return null;
+      throw error;
+    }
+    return parts.sort((a, b) => a.partNumber - b.partNumber);
+  }
+
+  async completeMultipartUpload(
+    key: string,
+    uploadId: string,
+    parts: Pick<UploadedPart, 'partNumber' | 'etag'>[],
+  ): Promise<void> {
+    await this.client.send(
+      new CompleteMultipartUploadCommand({
+        Bucket: this.bucket,
+        Key: key,
+        UploadId: uploadId,
+        MultipartUpload: {
+          Parts: parts.map((p) => ({ PartNumber: p.partNumber, ETag: p.etag })),
+        },
+      }),
+    );
+  }
+
+  /** Discards a multipart upload and its parts. Idempotent. */
+  async abortMultipartUpload(key: string, uploadId: string): Promise<void> {
+    try {
+      await this.client.send(
+        new AbortMultipartUploadCommand({ Bucket: this.bucket, Key: key, UploadId: uploadId }),
+      );
+    } catch (error) {
+      if (!isS3Error(error, 'NoSuchUpload', '404')) throw error;
+    }
+  }
+
+  /** Size of an object in bytes, or null if it does not exist. */
+  async objectSize(key: string): Promise<number | null> {
+    try {
+      const head = await this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }));
+      return head.ContentLength ?? 0;
+    } catch (error) {
+      if (isS3Error(error, 'NotFound', 'NoSuchKey', '404')) return null;
+      throw error;
+    }
+  }
+
+  /** Idempotent. */
+  async deleteObject(key: string): Promise<void> {
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+  }
+
+  /** Readiness: the bucket exists and the credentials work. */
+  async ping(): Promise<void> {
+    await this.client.send(new HeadBucketCommand({ Bucket: this.bucket }));
+  }
+
+  close(): void {
+    this.client.destroy();
+    if (this.#presigner !== this.client) this.#presigner.destroy();
+  }
+}

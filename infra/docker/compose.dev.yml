@@ -1,5 +1,4 @@
 # Local development services. Start with `pnpm infra:up`.
-# Object storage (S3-compatible) is added in phase 1.5.
 name: lifebook
 
 services:
@@ -45,6 +44,29 @@ services:
       timeout: 3s
       retries: 10
 
+  # S3-compatible object storage standing in for Cloudflare R2 (ADR 0005). Dev-only credentials;
+  # create the bucket, CORS and lifecycle rules with `pnpm storage:setup`.
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.57
+    command:
+      - server
+      - -dir=/data
+      - -s3
+      - -s3.config=/etc/seaweedfs/s3.json
+      - -master.volumeSizeLimitMB=1024
+    ports:
+      - '127.0.0.1:8333:8333' # S3 API
+    volumes:
+      - seaweedfs-data:/data
+      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      # Unauthenticated requests get 403 once the S3 gateway is up.
+      test: ['CMD-SHELL', 'wget -q -S -O /dev/null http://127.0.0.1:8333/ 2>&1 | grep -q 403']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
 volumes:
   postgres-data:
   redis-data:
+  seaweedfs-data:

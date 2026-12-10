@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "lifebook-dev",
+      "credentials": [{ "accessKey": "lifebook", "secretKey": "lifebook-dev-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}
