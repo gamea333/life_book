@@ -2,7 +2,7 @@
 ## Complete Project Specification, Architecture & Phased Build Plan
 
 > **Working name:** Lifebook (rename freely; search-replace `lifebook`).
-> **Version:** 1.3 — December 2026 (see Changelog at the end)
+> **Version:** 1.4 — December 2026 (see Changelog at the end)
 > **Goal:** A production-grade, privacy-first, AI-assisted multi-diary platform that is **web-first now**, **mobile-app (APK) ready by design**, runs on **₹0 / free tiers**, and is strong enough to showcase on a resume.
 
 ---
@@ -1746,6 +1746,7 @@ Phase 7  v2 features ......................... ongoing
 |---|---|---|
 | 400 | `BAD_REQUEST` | Malformed request |
 | 400 | `UPLOAD_INCOMPLETE` | Parts missing on complete |
+| 400 | `AUTH_TOKEN_INVALID` | Email verification / reset link invalid, used or expired |
 | 401 | `AUTH_REQUIRED` | No/invalid token |
 | 401 | `AUTH_TOKEN_EXPIRED` | Access token expired |
 | 401 | `AUTH_INVALID_CREDENTIALS` | Wrong email/password |
@@ -1793,10 +1794,11 @@ DATABASE_OWNER_URL=postgres://lifebook_owner:***@postgres:5432/lifebook   # migr
 REDIS_URL=redis://redis:6379
 
 # --- Auth ---
-JWT_PRIVATE_KEY_PATH=/run/secrets/jwt_private.pem
-JWT_PUBLIC_KEY_PATH=/run/secrets/jwt_public.pem
-ACCESS_TOKEN_TTL=15m
-REFRESH_TOKEN_TTL=30d
+JWT_PRIVATE_KEY_PATH=/run/secrets/jwt_private.pem   # Ed25519 PEM; public key is derived from it
+# JWT_PRIVATE_KEY=<base64 PEM>                     # local development alternative
+ACCESS_TOKEN_TTL_SECONDS=900
+REFRESH_TOKEN_TTL_DAYS=30
+COOKIE_SECURE=true
 COOKIE_DOMAIN=.example.com
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
@@ -1828,7 +1830,7 @@ EMBEDDING_MODEL=Xenova/multilingual-e5-small
 AI_CONFIG_PATH=/app/config/ai.yaml
 
 # --- Email / Push ---
-RESEND_API_KEY=
+SMTP_URL=smtps://resend:<api key>@smtp.resend.com:465   # Mailpit locally: smtp://localhost:1025
 EMAIL_FROM="Lifebook <no-reply@example.com>"
 FCM_SERVICE_ACCOUNT_PATH=/run/secrets/fcm.json
 
@@ -1931,6 +1933,7 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context → Decision �
 
 | Version | Date | Change |
 |---|---|---|
+| 1.4 | 2026-12-11 | Auth implemented (ADR 0014): EdDSA access tokens, refresh families with 10 s grace, cookie only with `X-Client: web/*`, `AUTH_TOKEN_INVALID` error code, SMTP mailer (Resend via SMTP in prod). |
 | 1.3 | 2026-12-11 | Crypto core implemented (ADR 0004): media header is 29 bytes (`LBKM`); KEKs load from `KEK_V<n>_PATH` (prod) or `KEK_V<n>` (dev); libsodium sumo build. |
 | 1.2 | 2026-12-11 | Postgres 18 (native `uuidv7()`); RLS via `app_current_user_id()` (fail-closed); pre-auth lookups planned as SECURITY DEFINER functions (ADR 0003); dev seed moved to 1.4 (needs crypto). |
 | 1.1 | 2026-12-11 | Node 26 LTS; crypto (1.2) now precedes auth (1.3) because registration creates the DEK; RLS `FORCE` + transaction rule; single API replica hosting the query embedder; no silence trimming in v1; A1 enumeration decision; build order grouped into milestones (see `docs/PROGRESS.md`). |

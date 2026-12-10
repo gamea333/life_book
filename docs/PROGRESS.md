@@ -13,7 +13,7 @@ Sub-phase numbers refer to `docs/SPEC.md` Section 21. Tick a box only when its "
 - [x] 1.0 Foundations (monorepo, tooling, skeleton services) — S3 storage container deferred to 1.5 (MinIO no longer ships community images; choose Garage/alternative then)
 - [x] 1.1 Database, migrations & RLS — dev seed moved to 1.4 (encrypted columns need the 1.2 crypto core)
 - [x] 1.2 Crypto core & key service
-- [ ] 1.3 Auth, sessions & devices (email + password; Google & Turnstile deferred to M5)
+- [x] 1.3 Auth, sessions & devices (email + password; Google & Turnstile deferred to M5; the verified-email guard is attached to upload init in 1.5)
 - [ ] 1.4 Diaries, entries & day pages (text) + dev seed script
 - [ ] 2.0 Design system & app shell
 - [ ] 2.1 Auth screens
