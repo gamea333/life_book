@@ -13,6 +13,7 @@ import { healthRoutes } from './modules/health/health.routes';
 import type { ReadinessCheck } from './modules/health/readiness';
 import { meRoutes } from './modules/me/me.routes';
 import { pagesRoutes } from './modules/pages/pages.routes';
+import { uploadsRoutes } from './modules/uploads/uploads.routes';
 import { authenticatePlugin } from './plugins/authenticate';
 import { errorHandlerPlugin } from './plugins/error-handler';
 import { openApiPlugin } from './plugins/openapi';
@@ -94,6 +95,15 @@ export async function buildApp({
       await v1.register(diariesRoutes, content);
       await v1.register(entriesRoutes, content);
       await v1.register(pagesRoutes, content);
+      await v1.register(uploadsRoutes, {
+        ...content,
+        store: services.objectStore,
+        settings: {
+          partSizeBytes: config.UPLOAD_PART_SIZE_MB * 1024 * 1024,
+          quotaBytes: config.USER_STORAGE_QUOTA_MB * 1024 * 1024,
+        },
+        initLimit: rateLimits.uploadInit,
+      });
     },
     { prefix: '/v1' },
   );

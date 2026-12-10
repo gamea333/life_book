@@ -1,6 +1,7 @@
 import { KeyService, type Keyring } from '@lifebook/crypto';
 import { createDatabase, createUserKeyLoader, type DatabaseConnection } from '@lifebook/db';
 import type { Logger } from '@lifebook/observability';
+import { ObjectStore } from '@lifebook/storage';
 import { Redis } from 'ioredis';
 import { readJwtPrivateKeyPem, type ApiConfig } from './config';
 import { createSmtpMailer, type Mailer } from './lib/mailer';
@@ -11,6 +12,7 @@ import { AccessTokens } from './modules/auth/access-tokens';
 export interface AppServices {
   database: DatabaseConnection;
   redis: Redis;
+  objectStore: ObjectStore;
   keyService: KeyService;
   accessTokens: AccessTokens;
   mailer: Mailer;
@@ -36,11 +38,14 @@ export function createServices(
   const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 1 });
   redis.on('error', (err) => logger?.warn({ err }, 'redis connection error'));
 
+  const objectStore = new ObjectStore(config);
+
   const smtp = mailer ? undefined : createSmtpMailer(config.SMTP_URL, config.EMAIL_FROM);
 
   return {
     database,
     redis,
+    objectStore,
     keyService: new KeyService({ keyring, loadUserKey: createUserKeyLoader(database.db) }),
     accessTokens: new AccessTokens(readJwtPrivateKeyPem(config), config.ACCESS_TOKEN_TTL_SECONDS),
     mailer: mailer ?? (smtp as Mailer),
@@ -57,9 +62,14 @@ export function createServices(
           await redis.ping();
         },
       },
+      {
+        name: 'storage',
+        check: () => objectStore.ping(),
+      },
     ],
     close: async () => {
       smtp?.close();
+      objectStore.close();
       redis.disconnect();
       await database.close();
     },

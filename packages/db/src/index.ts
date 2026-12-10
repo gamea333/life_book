@@ -9,3 +9,4 @@ export * from './outbox';
 export * from './purge';
 export * from './summary-staleness';
 export * from './sync-changes';
+export * from './upload-expiry';

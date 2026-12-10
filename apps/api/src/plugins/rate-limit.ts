@@ -1,5 +1,5 @@
 import rateLimit from '@fastify/rate-limit';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
 import type { Redis } from 'ioredis';
 
@@ -18,6 +18,8 @@ export interface RateLimits {
   emailSend: RateLimitRule;
   /** Per IP. */
   refresh: RateLimitRule;
+  /** Per user: starting uploads (each reserves storage and a multipart upload). */
+  uploadInit: RateLimitRule;
 }
 
 export const DEFAULT_RATE_LIMITS: RateLimits = {
@@ -25,7 +27,18 @@ export const DEFAULT_RATE_LIMITS: RateLimits = {
   register: { max: 3, windowMs: 60 * 60_000 },
   emailSend: { max: 3, windowMs: 60 * 60_000 },
   refresh: { max: 30, windowMs: 60_000 },
+  uploadInit: { max: 60, windowMs: 60 * 60_000 },
 };
+
+/** Route config applying `rule`, counted per `key` (runs after authentication). */
+export const routeRateLimit = (rule: RateLimitRule, key: (request: FastifyRequest) => string) => ({
+  rateLimit: {
+    max: rule.max,
+    timeWindow: rule.windowMs,
+    keyGenerator: key,
+    hook: 'preHandler' as const,
+  },
+});
 
 export interface RateLimitPluginOptions {
   redis: Redis;

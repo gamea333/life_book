@@ -50,7 +50,7 @@ describe('health', () => {
     expect(res.statusCode).toBe(503);
     expect(res.json()).toEqual({
       status: 'not_ready',
-      checks: { postgres: 'down', redis: 'down' },
+      checks: { postgres: 'down', redis: 'down', storage: 'down' },
     });
   });
 });

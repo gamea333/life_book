@@ -1,4 +1,5 @@
 import type {
+  CreateUploadRequest,
   DayPageResponse,
   DeviceResponse,
   DiaryListResponse,
@@ -9,12 +10,15 @@ import type {
   MeResponse,
   PageListResponse,
   PageRangeQuery,
+  PartUrlsRequest,
+  PartUrlsResponse,
   PatchDiaryRequest,
   PatchEntryRequest,
   PutDiaryInput,
   PutEntryRequest,
   RegisterRequest,
   UpdateMeRequest,
+  UploadResponse,
 } from '@lifebook/shared';
 import { Transport, type TransportOptions } from './transport';
 
@@ -94,6 +98,18 @@ export function createApiClient(options: TransportOptions) {
         }),
       get: (diaryId: string, date: string) =>
         http.request<DayPageResponse>('GET', `/v1/diaries/${diaryId}/pages/${date}`),
+    },
+    uploads: {
+      /** Starts an upload, or resumes the one already in progress for the same entry and file. */
+      create: (body: CreateUploadRequest, signal?: AbortSignal) =>
+        http.request<UploadResponse>('POST', '/v1/uploads', { body, signal }),
+      get: (id: string, signal?: AbortSignal) =>
+        http.request<UploadResponse>('GET', `/v1/uploads/${id}`, { signal }),
+      partUrls: (id: string, body: PartUrlsRequest, signal?: AbortSignal) =>
+        http.request<PartUrlsResponse>('POST', `/v1/uploads/${id}/parts`, { body, signal }),
+      complete: (id: string, signal?: AbortSignal) =>
+        http.request<UploadResponse>('POST', `/v1/uploads/${id}/complete`, { signal }),
+      abort: (id: string) => http.request<undefined>('DELETE', `/v1/uploads/${id}`),
     },
   };
 }

@@ -35,8 +35,11 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@lifebook/api-client": "workspace:*",
     "@lifebook/config": "workspace:*",
     "@lifebook/db": "workspace:*",
+    "@lifebook/storage": "workspace:*",
+    "@lifebook/upload": "workspace:*",
     "@types/node": "^26.6.0",
     "testcontainers": "^12.2.2",
     "tsup": "^9.0.0",

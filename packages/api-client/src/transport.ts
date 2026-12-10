@@ -20,7 +20,7 @@ export interface RequestOptions {
   headers?: Record<string, string>;
   /** Send the access token (default true). */
   auth?: boolean;
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
 }
 
 /**

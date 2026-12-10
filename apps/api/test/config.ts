@@ -19,6 +19,10 @@ export function testConfig(overrides: Record<string, string> = {}): ApiConfig {
     JWT_PRIVATE_KEY: Buffer.from(jwtKeyPem).toString('base64'),
     SMTP_URL: 'smtp://127.0.0.1:1',
     EMAIL_FROM: 'Lifebook <test@lifebook.local>',
+    S3_ENDPOINT: 'http://127.0.0.1:1',
+    S3_BUCKET: 'lifebook-test',
+    S3_ACCESS_KEY_ID: 'test',
+    S3_SECRET_ACCESS_KEY: 'test',
     ...overrides,
   });
 }

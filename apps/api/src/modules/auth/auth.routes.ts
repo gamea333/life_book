@@ -17,7 +17,7 @@ import { z } from 'zod';
 import { clientInfo } from '../../lib/client-info';
 import { requestMeta } from '../../lib/request-meta';
 import { authOf } from '../../plugins/authenticate';
-import type { RateLimitRule, RateLimits } from '../../plugins/rate-limit';
+import { routeRateLimit, type RateLimits } from '../../plugins/rate-limit';
 import type { AuthService, IssuedSession } from './auth.service';
 import { REFRESH_COOKIE, refreshCookieOptions } from './refresh-cookie';
 
@@ -29,14 +29,7 @@ export interface AuthRoutesOptions {
 
 const noContent = { 204: z.null().describe('No content') };
 
-const limit = (rule: RateLimitRule, key: (request: FastifyRequest) => string) => ({
-  rateLimit: {
-    max: rule.max,
-    timeWindow: rule.windowMs,
-    keyGenerator: key,
-    hook: 'preHandler' as const,
-  },
-});
+const limit = routeRateLimit;
 
 const emailKey = (request: FastifyRequest) => {
   const email = (request.body as { email?: unknown } | null)?.email;

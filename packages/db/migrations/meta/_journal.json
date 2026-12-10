@@ -29,6 +29,13 @@
       "when": 1796931837716,
       "tag": "0003_purge_candidates",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796937883985,
+      "tag": "0004_upload_expiry",
+      "breakpoints": true
     }
   ]
 }

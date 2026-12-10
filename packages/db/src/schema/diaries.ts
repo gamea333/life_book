@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
@@ -10,6 +11,7 @@ import {
   smallint,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { bytea, createdAt, id, keyVersion, updatedAt } from './columns';
@@ -141,5 +143,12 @@ export const uploads = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index().on(t.userId), index().on(t.status, t.expiresAt)],
+  (t) => [
+    index().on(t.userId),
+    index().on(t.status, t.expiresAt),
+    // One upload in progress per entry: a retried init resumes it instead of starting another.
+    uniqueIndex('uploads_one_active_per_entry')
+      .on(t.entryId)
+      .where(sql`${t.status} = 'initiated'`),
+  ],
 );

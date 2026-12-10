@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { generateKey, Keyring } from '@lifebook/crypto';
 import { createDatabase, type DatabaseConnection } from '@lifebook/db';
+import { setUpBucket } from '@lifebook/storage';
 import { cloneTestDatabase, type TestDatabaseUrls } from '@lifebook/db/testing';
 import type { FastifyInstance } from 'fastify';
 import { inject } from 'vitest';
@@ -36,6 +37,8 @@ export interface TestAppOptions {
   rateLimits?: Partial<RateLimits>;
   readinessChecks?: ReadinessCheck[];
   config?: Record<string, string>;
+  /** Use the test S3 server with a fresh bucket of this name (3–63 lowercase characters). */
+  storageBucket?: string;
 }
 
 export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
@@ -44,6 +47,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
       DATABASE_URL: options.database.appUrl,
       REDIS_URL: inject('redisUrl'),
     }),
+    ...(options.storageBucket && { ...inject('storageEnv'), S3_BUCKET: options.storageBucket }),
     ...options.config,
   });
   const mailer = new MemoryMailer();
@@ -53,6 +57,10 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     url: options.database?.ownerUrl ?? config.DATABASE_URL,
     maxConnections: 2,
   });
+
+  if (options.storageBucket) {
+    await setUpBucket(services.objectStore, { allowedOrigins: [config.APP_URL] });
+  }
 
   const app = await buildApp({
     config,

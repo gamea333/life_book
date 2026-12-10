@@ -67,7 +67,7 @@ async function requireWritableDiary(tx: Transaction, diaryId: string): Promise<v
 }
 
 /** Locks an entry for update. 404 if unknown, another user's or in a deleted diary; 410 if deleted. */
-async function requireEntryForUpdate(tx: Transaction, id: string): Promise<EntryRow> {
+export async function requireEntryForUpdate(tx: Transaction, id: string): Promise<EntryRow> {
   const [found] = await tx
     .select({ entry: entries, diaryDeletedAt: diaries.deletedAt })
     .from(entries)
@@ -274,4 +274,76 @@ export async function deleteEntry(tx: Transaction, id: string): Promise<boolean>
   await appendOutboxEvent(tx, { type: 'entry.deleted', entryId: id, userId: row.userId });
   await recordSyncChange(tx, row.userId, 'entry', id, 'delete');
   return true;
+}
+
+export interface MediaEntryInput {
+  id: string;
+  diaryId: string;
+  type: 'audio' | 'video';
+  entryDate: string;
+  recordedAt: string;
+  tzOffsetMinutes: number;
+  title?: string | null | undefined;
+  durationSeconds?: number | undefined;
+}
+
+/**
+ * Creates a voice or video entry waiting for its file (ENT-3..5), or returns the existing entry
+ * with that client id (a retried or resumed upload). Must run inside withUser(userId).
+ */
+export async function ensureMediaEntry(
+  tx: Transaction,
+  cipher: UserCipher,
+  userId: string,
+  input: MediaEntryInput,
+  now: Date,
+): Promise<EntryRow> {
+  const [created] = await tx
+    .insert(entries)
+    .values({
+      id: input.id,
+      userId,
+      diaryId: input.diaryId,
+      type: input.type,
+      status: 'UPLOADING',
+      entryDate: input.entryDate,
+      recordedAt: new Date(input.recordedAt),
+      tzOffsetMinutes: input.tzOffsetMinutes,
+      titleEnc: cipher.encryptNullable(TITLE, input.id, input.title || null),
+      durationSeconds:
+        input.durationSeconds === undefined ? null : Math.round(input.durationSeconds),
+      keyVersion: cipher.keyVersion,
+    })
+    .onConflictDoNothing({ target: entries.id })
+    .returning();
+  if (!created) {
+    const row = await requireEntryForUpdate(tx, input.id);
+    if (row.type !== input.type) {
+      throw new AppError('BAD_REQUEST', `Entry ${input.id} is not a ${input.type} entry`);
+    }
+    return row;
+  }
+  // Validated only for new entries: an existing entry keeps the date it was created with.
+  assertEntryDateAllowed(input.entryDate, await userTimezone(tx, userId), now);
+  await requireWritableDiary(tx, input.diaryId);
+  await markDailySummariesStale(tx, [{ diaryId: input.diaryId, date: input.entryDate }]);
+  await recordSyncChange(tx, userId, 'entry', input.id, 'upsert');
+  return created;
+}
+
+/**
+ * Moves a media entry through its pipeline states (docs/SPEC.md Section 13.1). Status is
+ * server-owned, so the user-edit version is not bumped; sync clients see the change in the feed.
+ */
+export async function setEntryStatus(
+  tx: Transaction,
+  row: Pick<EntryRow, 'id' | 'userId'>,
+  status: EntryRow['status'],
+  failureCode: string | null = null,
+): Promise<void> {
+  await tx
+    .update(entries)
+    .set({ status, failureCode, failureDetail: null })
+    .where(eq(entries.id, row.id));
+  await recordSyncChange(tx, row.userId, 'entry', row.id, 'upsert');
 }

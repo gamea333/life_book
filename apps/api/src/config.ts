@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { baseEnvSchema, loadConfig } from '@lifebook/shared';
+import { storageEnvSchema } from '@lifebook/storage';
 import { z } from 'zod';
 
 const booleanFromEnv = z.enum(['true', 'false']).transform((value) => value === 'true');
@@ -23,6 +24,10 @@ export const apiEnvSchema = baseEnvSchema
     COOKIE_SECURE: booleanFromEnv.optional(),
     SMTP_URL: z.url(),
     EMAIL_FROM: z.string().min(3),
+    ...storageEnvSchema.shape,
+    /** S3 multipart parts must be at least 5 MB (except the last). */
+    UPLOAD_PART_SIZE_MB: z.coerce.number().int().min(5).max(64).default(8),
+    USER_STORAGE_QUOTA_MB: z.coerce.number().int().positive().default(500),
   })
   .refine((env) => env.JWT_PRIVATE_KEY_PATH ?? env.JWT_PRIVATE_KEY, {
     error: 'Set JWT_PRIVATE_KEY_PATH (production) or JWT_PRIVATE_KEY (development)',
