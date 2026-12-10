@@ -99,3 +99,22 @@ describe('request id', () => {
     expect(replaced.headers['x-request-id']).not.toContain('evil');
   });
 });
+
+describe('openapi', () => {
+  it('documents every route, including the recursive entry content schema', async () => {
+    await startApp();
+    await app.ready();
+    const spec = app.swagger() as { paths: Record<string, unknown> };
+
+    expect(Object.keys(spec.paths)).toEqual(
+      expect.arrayContaining([
+        '/v1/diaries',
+        '/v1/diaries/{id}',
+        '/v1/diaries/reorder',
+        '/v1/entries/{id}',
+        '/v1/diaries/{id}/pages',
+        '/v1/diaries/{id}/pages/{date}',
+      ]),
+    );
+  });
+});

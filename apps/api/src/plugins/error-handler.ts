@@ -2,6 +2,7 @@ import {
   AppError,
   ERROR_CODES,
   PROBLEM_CONTENT_TYPE,
+  VersionConflictError,
   type ErrorCode,
   type Problem,
 } from '@lifebook/shared';
@@ -20,7 +21,7 @@ function sendProblem(
   reply: FastifyReply,
   status: number,
   code: ErrorCode,
-  extra: Pick<Problem, 'detail' | 'errors'> = {},
+  extra: Pick<Problem, 'detail' | 'errors' | 'currentVersion'> = {},
 ) {
   const problem: Problem = {
     type: `https://lifebook.dev/problems/${code.toLowerCase().replaceAll('_', '-')}`,
@@ -42,6 +43,7 @@ export const errorHandlerPlugin = fp((app: FastifyInstance) => {
       return sendProblem(request, reply, error.status, error.code, {
         detail: error.message,
         ...(error.errors && { errors: error.errors }),
+        ...(error instanceof VersionConflictError && { currentVersion: error.currentVersion }),
       });
     }
 

@@ -7,9 +7,12 @@ import { generateRequestId, REQUEST_ID_HEADER } from './lib/request-id';
 import { authRoutes } from './modules/auth/auth.routes';
 import { AuthService } from './modules/auth/auth.service';
 import { devicesRoutes } from './modules/devices/devices.routes';
+import { diariesRoutes } from './modules/diaries/diaries.routes';
+import { entriesRoutes } from './modules/entries/entries.routes';
 import { healthRoutes } from './modules/health/health.routes';
 import type { ReadinessCheck } from './modules/health/readiness';
 import { meRoutes } from './modules/me/me.routes';
+import { pagesRoutes } from './modules/pages/pages.routes';
 import { authenticatePlugin } from './plugins/authenticate';
 import { errorHandlerPlugin } from './plugins/error-handler';
 import { openApiPlugin } from './plugins/openapi';
@@ -87,6 +90,10 @@ export async function buildApp({
       });
       await v1.register(meRoutes, { db });
       await v1.register(devicesRoutes, { db, auth });
+      const content = { db, keyService: services.keyService };
+      await v1.register(diariesRoutes, content);
+      await v1.register(entriesRoutes, content);
+      await v1.register(pagesRoutes, content);
     },
     { prefix: '/v1' },
   );
