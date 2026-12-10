@@ -19,6 +19,7 @@ pnpm install
 cp .env.example .env
 pnpm infra:up        # Postgres 18 (pgvector), Redis, Mailpit
 pnpm db:migrate      # apply migrations
+pnpm db:seed         # optional: alice@ / bob@example.com with diaries and entries
 pnpm dev             # API on :4000, worker
 ```
 
