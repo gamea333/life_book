@@ -688,7 +688,7 @@ entries
   title_enc, content_enc (Tiptap JSON, encrypted), note_enc,
   status (DRAFT|UPLOADING|UPLOADED|PROCESSING_MEDIA|TRANSCRIBING|ANALYZING|EMBEDDING|READY|FAILED|LOCKED),
   failure_code, failure_detail, attempts int,
-  duration_seconds int, word_count int, content_hash text,
+  duration_seconds int, word_count int, content_hash text (HMAC keyed per user, not a plain hash),
   key_version int, version int default 1, deleted_at
   index (user_id, diary_id, entry_date), index (user_id, updated_at)
 
@@ -1759,6 +1759,7 @@ Phase 7  v2 features ......................... ongoing
 | 409 | `VERSION_CONFLICT` | Stale version |
 | 409 | `EMAIL_TAKEN` | Email exists |
 | 409 | `IDEMPOTENCY_MISMATCH` | Same key, different body |
+| 409 | `IDEMPOTENCY_IN_PROGRESS` | Same key, first request still running |
 | 410 | `ENTRY_DELETED` | Entry was deleted |
 | 410 | `SYNC_RESET_REQUIRED` | Cursor too old |
 | 413 | `UPLOAD_TOO_LARGE` | File too big |
@@ -1933,6 +1934,7 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context â†’ Decision â
 
 | Version | Date | Change |
 |---|---|---|
+| 1.5 | 2026-12-11 | Diaries, entries and day pages implemented (ADR 0012): no-op writes succeed regardless of version; `409 VERSION_CONFLICT` carries `currentVersion`; `content_hash` is a keyed HMAC; Tiptap documents restricted to the editor's nodes/marks (links http/https/mailto only), max depth 32; `IDEMPOTENCY_IN_PROGRESS` error code; `purge_deleted` discovers users through a SECURITY DEFINER function (migration 0003); dev seed via `pnpm db:seed`. |
 | 1.4 | 2026-12-11 | Auth implemented (ADR 0014): EdDSA access tokens, refresh families with 10 s grace, cookie only with `X-Client: web/*`, `AUTH_TOKEN_INVALID` error code, SMTP mailer (Resend via SMTP in prod). |
 | 1.3 | 2026-12-11 | Crypto core implemented (ADR 0004): media header is 29 bytes (`LBKM`); KEKs load from `KEK_V<n>_PATH` (prod) or `KEK_V<n>` (dev); libsodium sumo build. |
 | 1.2 | 2026-12-11 | Postgres 18 (native `uuidv7()`); RLS via `app_current_user_id()` (fail-closed); pre-auth lookups planned as SECURITY DEFINER functions (ADR 0003); dev seed moved to 1.4 (needs crypto). |

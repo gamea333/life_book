@@ -2,12 +2,13 @@
 
 One file per decision: `NNNN-short-title.md`, using the template below. ADRs are written when the decision is implemented; the planned list is in `docs/SPEC.md` Section 26.
 
-| #                                    | Title                                                          | Status   |
-| ------------------------------------ | -------------------------------------------------------------- | -------- |
-| [0001](0001-typescript-monorepo.md)  | TypeScript monorepo (pnpm + Turborepo)                         | Accepted |
-| [0003](0003-postgres-rls-tenancy.md) | Postgres 18 + pgvector with RLS tenant isolation               | Accepted |
-| [0004](0004-envelope-encryption.md)  | Application-level envelope encryption                          | Accepted |
-| [0014](0014-session-auth.md)         | Own session auth: short JWTs + rotating refresh-token families | Accepted |
+| #                                          | Title                                                          | Status   |
+| ------------------------------------------ | -------------------------------------------------------------- | -------- |
+| [0001](0001-typescript-monorepo.md)        | TypeScript monorepo (pnpm + Turborepo)                         | Accepted |
+| [0003](0003-postgres-rls-tenancy.md)       | Postgres 18 + pgvector with RLS tenant isolation               | Accepted |
+| [0004](0004-envelope-encryption.md)        | Application-level envelope encryption                          | Accepted |
+| [0012](0012-client-ids-and-change-feed.md) | Client ids, idempotent writes and a sync change feed           | Accepted |
+| [0014](0014-session-auth.md)               | Own session auth: short JWTs + rotating refresh-token families | Accepted |
 
 ## Template
 
