@@ -15,7 +15,9 @@
     "format": "prettier --write .",
     "infra:up": "docker compose -f infra/docker/compose.dev.yml up -d --wait",
     "infra:down": "docker compose -f infra/docker/compose.dev.yml down",
-    "prepare": "lefthook install"
+    "prepare": "lefthook install",
+    "db:migrate": "pnpm --filter @lifebook/db db:migrate",
+    "db:generate": "pnpm --filter @lifebook/db db:generate"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
