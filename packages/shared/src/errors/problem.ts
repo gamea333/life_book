@@ -24,6 +24,8 @@ export class AppError extends Error {
   constructor(
     readonly code: ErrorCode,
     message?: string,
+    /** Field-level details, e.g. for VALIDATION_FAILED raised by business rules. */
+    readonly errors?: Problem['errors'],
   ) {
     super(message ?? code);
     this.status = ERROR_CODES[code];
