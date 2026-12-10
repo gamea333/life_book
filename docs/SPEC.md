@@ -2,7 +2,7 @@
 ## Complete Project Specification, Architecture & Phased Build Plan
 
 > **Working name:** Lifebook (rename freely; search-replace `lifebook`).
-> **Version:** 1.4 — December 2026 (see Changelog at the end)
+> **Version:** 1.7 — December 2026 (see Changelog at the end)
 > **Goal:** A production-grade, privacy-first, AI-assisted multi-diary platform that is **web-first now**, **mobile-app (APK) ready by design**, runs on **₹0 / free tiers**, and is strong enough to showcase on a resume.
 
 ---
@@ -1934,6 +1934,7 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context → Decision �
 
 | Version | Date | Change |
 |---|---|---|
+| 1.7 | 2026-12-11 | Day pages and editor (ADR 0015): autosave writes an IndexedDB draft first and deletes it only once the server confirms; a `409` or stale draft shows a conflict banner (keep mine / load latest) instead of merging; drafts are cleared on sign-out; day navigation uses `history.pushState` so pages can flip; calendar weeks start on Monday. |
 | 1.6 | 2026-12-11 | Web app started (Next.js 16, React 19, Tailwind 4): typed API client written over the shared Zod schemas instead of OpenAPI codegen (ADR 0002); e2e tests run an isolated API (:4100) and web build (:3100) against the dev datastores; accessibility checked with axe in Playwright. |
 | 1.5 | 2026-12-11 | Diaries, entries and day pages implemented (ADR 0012): no-op writes succeed regardless of version; `409 VERSION_CONFLICT` carries `currentVersion`; `content_hash` is a keyed HMAC; Tiptap documents restricted to the editor's nodes/marks (links http/https/mailto only), max depth 32; `IDEMPOTENCY_IN_PROGRESS` error code; `purge_deleted` discovers users through a SECURITY DEFINER function (migration 0003); dev seed via `pnpm db:seed`. |
 | 1.4 | 2026-12-11 | Auth implemented (ADR 0014): EdDSA access tokens, refresh families with 10 s grace, cookie only with `X-Client: web/*`, `AUTH_TOKEN_INVALID` error code, SMTP mailer (Resend via SMTP in prod). |

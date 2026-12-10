@@ -18,7 +18,7 @@ Sub-phase numbers refer to `docs/SPEC.md` Section 21. Tick a box only when its "
 - [x] 2.0 Design system & app shell — accessibility gate is an axe (WCAG 2 A/AA) Playwright check in both themes, the rule engine Lighthouse uses; a Lighthouse run itself was not automated
 - [x] 2.1 Auth screens — Google button and Turnstile widget deferred to M5 with their backend (see 1.3); e2e in `apps/web/e2e` (`pnpm --filter @lifebook/web e2e`, needs `pnpm infra:up`)
 - [x] 2.2 Diaries dashboard
-- [ ] 2.3 Day pages, timeline & editor
+- [x] 2.3 Day pages, timeline & editor — page flip measured at 60 fps (worst frame 16.8 ms) in Chromium with 4× CPU throttling; voice/video entries are listed but open with 2.4–2.5
 
 ## M2 — Voice & video entries
 

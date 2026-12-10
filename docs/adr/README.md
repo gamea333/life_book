@@ -10,6 +10,7 @@ One file per decision: `NNNN-short-title.md`, using the template below. ADRs are
 | [0004](0004-envelope-encryption.md)        | Application-level envelope encryption                                     | Accepted |
 | [0012](0012-client-ids-and-change-feed.md) | Client ids, idempotent writes and a sync change feed                      | Accepted |
 | [0014](0014-session-auth.md)               | Own session auth: short JWTs + rotating refresh-token families            | Accepted |
+| [0015](0015-web-autosave-local-drafts.md)  | Web autosave: local drafts first, explicit conflict choice                | Accepted |
 
 ## Template
 
