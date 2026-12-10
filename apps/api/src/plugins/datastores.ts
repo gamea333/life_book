@@ -1,12 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import fp from 'fastify-plugin';
+import { createDatabase, type Database, type DatabasePool } from '@lifebook/db';
 import { Redis } from 'ioredis';
-import pg from 'pg';
 import type { ReadinessCheck } from '../modules/health/readiness';
 
 declare module 'fastify' {
   interface FastifyInstance {
-    pg: pg.Pool;
+    db: Database;
+    pg: DatabasePool;
     redis: Redis;
   }
 }
@@ -16,13 +17,9 @@ export interface DatastoreOptions {
   redisUrl: string;
 }
 
-/** Postgres pool + Redis client, closed with the app. */
+/** Postgres (Drizzle, as the RLS-restricted app role) + Redis client, closed with the app. */
 export const datastoresPlugin = fp((app: FastifyInstance, options: DatastoreOptions) => {
-  const pool = new pg.Pool({
-    connectionString: options.databaseUrl,
-    max: 10,
-    connectionTimeoutMillis: 2_000,
-  });
+  const { db, pool, close } = createDatabase({ url: options.databaseUrl });
   pool.on('error', (err) => {
     app.log.error({ err }, 'postgres pool error');
   });
@@ -36,6 +33,7 @@ export const datastoresPlugin = fp((app: FastifyInstance, options: DatastoreOpti
     app.log.warn({ err }, 'redis connection error');
   });
 
+  app.decorate('db', db);
   app.decorate('pg', pool);
   app.decorate('redis', redis);
 
@@ -45,7 +43,7 @@ export const datastoresPlugin = fp((app: FastifyInstance, options: DatastoreOpti
   });
   app.addHook('onClose', async () => {
     redis.disconnect();
-    await pool.end();
+    await close();
   });
 });
 

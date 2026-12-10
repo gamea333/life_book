@@ -14,6 +14,7 @@
     "@fastify/cors": "^11.4.3",
     "@fastify/helmet": "^13.2.1",
     "@fastify/swagger": "^9.9.0",
+    "@lifebook/db": "workspace:*",
     "@lifebook/observability": "workspace:*",
     "@lifebook/shared": "workspace:*",
     "@scalar/fastify-api-reference": "^1.87.0",
@@ -21,13 +22,11 @@
     "fastify-plugin": "^6.0.1",
     "fastify-type-provider-zod": "^7.0.0",
     "ioredis": "^6.1.1",
-    "pg": "^8.23.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@lifebook/config": "workspace:*",
     "@types/node": "^26.6.0",
-    "@types/pg": "^8.23.1",
     "tsup": "^9.0.0",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3",
