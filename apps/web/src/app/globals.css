@@ -1,0 +1,145 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens. Two visual modes (docs/SPEC.md Section 1.4): clean app chrome, and paper pages.
+ * Colours are OKLCH; text/background pairs meet WCAG AA contrast in both themes.
+ */
+:root {
+  --background: oklch(0.99 0.004 85);
+  --foreground: oklch(0.22 0.012 60);
+  --card: oklch(1 0 0);
+  --popover: oklch(1 0 0);
+  --primary: oklch(0.47 0.14 42);
+  --primary-foreground: oklch(0.99 0.004 85);
+  --secondary: oklch(0.955 0.008 80);
+  --muted: oklch(0.955 0.008 80);
+  --muted-foreground: oklch(0.47 0.012 60);
+  --accent: oklch(0.94 0.02 65);
+  --destructive: oklch(0.5 0.19 27);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0.9 0.008 75);
+  --input: oklch(0.86 0.01 75);
+  --ring: oklch(0.55 0.14 42);
+  --sidebar: oklch(0.975 0.006 80);
+  --radius: 0.625rem;
+
+  /* Paper (diary pages) */
+  --paper: oklch(0.975 0.02 88);
+  --paper-ink: oklch(0.28 0.03 260);
+  --paper-line: oklch(0.86 0.04 240 / 0.7);
+  --paper-margin: oklch(0.72 0.12 20 / 0.5);
+}
+
+.dark {
+  --background: oklch(0.18 0.008 60);
+  --foreground: oklch(0.94 0.008 80);
+  --card: oklch(0.21 0.008 60);
+  --popover: oklch(0.21 0.008 60);
+  --primary: oklch(0.74 0.13 52);
+  --primary-foreground: oklch(0.2 0.02 50);
+  --secondary: oklch(0.26 0.008 60);
+  --muted: oklch(0.26 0.008 60);
+  --muted-foreground: oklch(0.72 0.01 70);
+  --accent: oklch(0.29 0.02 55);
+  --destructive: oklch(0.65 0.19 25);
+  --destructive-foreground: oklch(0.18 0.01 30);
+  --border: oklch(0.3 0.008 60);
+  --input: oklch(0.36 0.01 60);
+  --ring: oklch(0.7 0.12 52);
+  --sidebar: oklch(0.16 0.008 60);
+
+  --paper: oklch(0.24 0.012 70);
+  --paper-ink: oklch(0.92 0.015 85);
+  --paper-line: oklch(0.42 0.03 240 / 0.6);
+  --paper-margin: oklch(0.55 0.1 20 / 0.5);
+}
+
+/* Aliases are re-resolved wherever the theme switches, so .dark subtrees get dark values. */
+:root,
+.dark {
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --secondary-foreground: var(--foreground);
+  --accent-foreground: var(--foreground);
+}
+
+/* Paper colours selectable per diary (theme.paper). */
+[data-paper='white'] {
+  --paper: oklch(1 0 0);
+}
+[data-paper='kraft'] {
+  --paper: oklch(0.9 0.04 75);
+  --paper-line: oklch(0.72 0.05 60 / 0.6);
+}
+[data-paper='rose'] {
+  --paper: oklch(0.96 0.02 10);
+}
+.dark [data-paper='white'] {
+  --paper: oklch(0.22 0.004 60);
+}
+.dark [data-paper='kraft'] {
+  --paper: oklch(0.27 0.03 65);
+  --paper-line: oklch(0.42 0.04 60 / 0.6);
+}
+.dark [data-paper='rose'] {
+  --paper: oklch(0.24 0.02 10);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-paper: var(--paper);
+  --color-paper-ink: var(--paper-ink);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-caveat: var(--font-caveat-face), cursive;
+  --font-kalam: var(--font-kalam-face), cursive;
+  --font-patrick-hand: var(--font-patrick-hand-face), cursive;
+  --font-homemade-apple: var(--font-homemade-apple-face), cursive;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -33,3 +33,8 @@ pnpm-debug.log*
 
 # local data
 .data/
+
+# next.js
+next-env.d.ts
+playwright-report/
+test-results/
