@@ -4,6 +4,7 @@ import { useParams, usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDiaries } from '@/modules/diaries/diary-queries';
+import { NewDiaryButton } from '@/modules/diaries/new-diary-button';
 import { AppShell } from '@/modules/shell/app-shell';
 import { UserMenu } from './user-menu';
 import { useSession } from './use-session';
@@ -19,7 +20,12 @@ function DiariesShell({
   const { data: diaries } = useDiaries();
   const { diaryId } = useParams<{ diaryId?: string }>();
   return (
-    <AppShell diaries={diaries} activeDiaryId={diaryId} userMenu={<UserMenu user={user} />}>
+    <AppShell
+      diaries={diaries}
+      activeDiaryId={diaryId}
+      action={<NewDiaryButton />}
+      userMenu={<UserMenu user={user} />}
+    >
       {!user.emailVerified && <VerifyEmailBanner email={user.email} />}
       {children}
     </AppShell>
