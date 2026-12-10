@@ -2,7 +2,7 @@
 ## Complete Project Specification, Architecture & Phased Build Plan
 
 > **Working name:** Lifebook (rename freely; search-replace `lifebook`).
-> **Version:** 1.2 — December 2026 (see Changelog at the end)
+> **Version:** 1.3 — December 2026 (see Changelog at the end)
 > **Goal:** A production-grade, privacy-first, AI-assisted multi-diary platform that is **web-first now**, **mobile-app (APK) ready by design**, runs on **₹0 / free tiers**, and is strong enough to showcase on a resume.
 
 ---
@@ -280,7 +280,7 @@ Format: **ID — story** → acceptance criteria.
 | Auth | Own implementation: **argon2** (passwords), **jose** (JWT), **arctic** (Google OAuth) | Full control, mobile-friendly, great learning |
 | Email | **Resend** free tier (or Brevo) | Verification/reset emails |
 | Bot protection | **Cloudflare Turnstile** | Free CAPTCHA alternative |
-| Crypto | Node `crypto` (AES-256-GCM, HKDF), **libsodium** for client-side locked diaries | Standard, audited primitives |
+| Crypto | Node `crypto` (AES-256-GCM, HKDF), **libsodium (sumo build, for Argon2id)** for client-side locked diaries | Standard, audited primitives |
 | Logging | **pino** (JSON) | Fast structured logs with redaction |
 | Telemetry | **OpenTelemetry** SDK → Grafana Cloud | Traces, metrics, logs |
 | Errors | **Sentry** (free developer plan) | Exceptions with stack traces (scrub PII) |
@@ -1806,6 +1806,7 @@ TURNSTILE_ENABLED=true
 # --- Encryption ---
 KEK_CURRENT_VERSION=1
 KEK_V1_PATH=/run/secrets/kek_v1        # 32 bytes base64; NEVER in DB/backups/repo
+# KEK_V1=<base64>                       # local development alternative to KEK_V1_PATH
 
 # --- Storage ---
 S3_ENDPOINT=https://<account>.r2.cloudflarestorage.com
@@ -1930,5 +1931,6 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context → Decision �
 
 | Version | Date | Change |
 |---|---|---|
+| 1.3 | 2026-12-11 | Crypto core implemented (ADR 0004): media header is 29 bytes (`LBKM`); KEKs load from `KEK_V<n>_PATH` (prod) or `KEK_V<n>` (dev); libsodium sumo build. |
 | 1.2 | 2026-12-11 | Postgres 18 (native `uuidv7()`); RLS via `app_current_user_id()` (fail-closed); pre-auth lookups planned as SECURITY DEFINER functions (ADR 0003); dev seed moved to 1.4 (needs crypto). |
 | 1.1 | 2026-12-11 | Node 26 LTS; crypto (1.2) now precedes auth (1.3) because registration creates the DEK; RLS `FORCE` + transaction rule; single API replica hosting the query embedder; no silence trimming in v1; A1 enumeration decision; build order grouped into milestones (see `docs/PROGRESS.md`). |

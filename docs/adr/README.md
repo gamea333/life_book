@@ -6,6 +6,7 @@ One file per decision: `NNNN-short-title.md`, using the template below. ADRs are
 | ------------------------------------ | ------------------------------------------------ | -------- |
 | [0001](0001-typescript-monorepo.md)  | TypeScript monorepo (pnpm + Turborepo)           | Accepted |
 | [0003](0003-postgres-rls-tenancy.md) | Postgres 18 + pgvector with RLS tenant isolation | Accepted |
+| [0004](0004-envelope-encryption.md)  | Application-level envelope encryption            | Accepted |
 
 ## Template
 
