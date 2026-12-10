@@ -4,11 +4,13 @@ Build order is grouped into milestones so there is something working end-to-end 
 Sub-phase numbers refer to `docs/SPEC.md` Section 21. Tick a box only when its "Done-when" checklist passes.
 
 ## M0 — Setup
+
 - [x] Repo, remote, `CLAUDE.md`, `docs/` (spec, progress, ADRs)
 - [ ] Tooling installed locally: Node 26, pnpm, Docker, ffmpeg (ffmpeg needed from 1.7)
 
 ## M1 — Text diary in the browser
-- [ ] 1.0 Foundations (monorepo, tooling, skeleton services)
+
+- [x] 1.0 Foundations (monorepo, tooling, skeleton services) — S3 storage container deferred to 1.5 (MinIO no longer ships community images; choose Garage/alternative then)
 - [ ] 1.1 Database, migrations & RLS
 - [ ] 1.2 Crypto core & key service
 - [ ] 1.3 Auth, sessions & devices (email + password; Google & Turnstile deferred to M5)
@@ -19,6 +21,7 @@ Sub-phase numbers refer to `docs/SPEC.md` Section 21. Tick a box only when its "
 - [ ] 2.3 Day pages, timeline & editor
 
 ## M2 — Voice & video entries
+
 - [ ] 1.5 Object storage & resumable uploads
 - [ ] 1.6 Job system: outbox, queues, retries, DLQ, live status
 - [ ] 1.7 Media processing worker
@@ -29,6 +32,7 @@ Sub-phase numbers refer to `docs/SPEC.md` Section 21. Tick a box only when its "
 - [ ] 2.5 Entry detail & live status
 
 ## M3 — Search, Ask, summaries
+
 - [ ] 1.11 Embeddings & search
 - [ ] 1.12 Ask your diary (RAG)
 - [ ] 1.13 Summaries & scheduler
@@ -36,6 +40,7 @@ Sub-phase numbers refer to `docs/SPEC.md` Section 21. Tick a box only when its "
 - [ ] 2.7 Summaries views
 
 ## M4 — Live with a demo
+
 - [ ] 3.1 Infrastructure
 - [ ] 3.2 CI/CD
 - [ ] 3.4 Backups & DR
@@ -43,6 +48,7 @@ Sub-phase numbers refer to `docs/SPEC.md` Section 21. Tick a box only when its "
 - [ ] Phase 4 Showcase polish (landing, demo account, README)
 
 ## M5 — Hardening & completeness
+
 - [ ] 1.14 Sync API & mobile-readiness
 - [ ] 1.15 Account lifecycle, settings, consent, export, deletion
 - [ ] 1.16 Backend hardening & performance
@@ -52,4 +58,5 @@ Sub-phase numbers refer to `docs/SPEC.md` Section 21. Tick a box only when its "
 - [ ] Deferred: Google OAuth, Turnstile, local whisper.cpp/Ollama fallbacks
 
 ## M6 — Mobile app
+
 - [ ] 6.0 – 6.6

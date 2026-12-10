@@ -5,11 +5,33 @@ A privacy-first, AI-assisted personal life diary. Keep multiple independent diar
 > Status: early development. See [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Documentation
+
 - [Specification & architecture](docs/SPEC.md)
 - [Progress](docs/PROGRESS.md)
 - [Architecture decisions](docs/adr/)
 
+## Local development
+
+Requirements: Node 26, pnpm, Docker.
+
+```bash
+pnpm install
+cp .env.example .env
+pnpm infra:up        # Postgres (pgvector), Redis, Mailpit
+pnpm dev             # API on :4000, worker
+```
+
+| URL                           | What                         |
+| ----------------------------- | ---------------------------- |
+| http://localhost:4000/healthz | Liveness                     |
+| http://localhost:4000/readyz  | Readiness (Postgres + Redis) |
+| http://localhost:4000/docs    | API reference (dev only)     |
+| http://localhost:8025         | Mailpit (captured emails)    |
+
+Checks: `pnpm lint && pnpm typecheck && pnpm test`.
+
 ## Repository layout
+
 ```
 apps/        deployables (api, worker, web, mobile)
 packages/    shared libraries (@lifebook/*)
