@@ -8,6 +8,7 @@ One file per decision: `NNNN-short-title.md`, using the template below. ADRs are
 | [0002](0002-fastify-zod-typed-client.md)   | Schema-first API (Fastify + Zod) and a typed client from the same schemas | Accepted |
 | [0003](0003-postgres-rls-tenancy.md)       | Postgres 18 + pgvector with RLS tenant isolation                          | Accepted |
 | [0004](0004-envelope-encryption.md)        | Application-level envelope encryption                                     | Accepted |
+| [0005](0005-direct-to-storage-uploads.md)  | Direct-to-storage resumable multipart uploads                             | Accepted |
 | [0012](0012-client-ids-and-change-feed.md) | Client ids, idempotent writes and a sync change feed                      | Accepted |
 | [0014](0014-session-auth.md)               | Own session auth: short JWTs + rotating refresh-token families            | Accepted |
 | [0015](0015-web-autosave-local-drafts.md)  | Web autosave: local drafts first, explicit conflict choice                | Accepted |

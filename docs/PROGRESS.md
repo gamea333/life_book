@@ -10,7 +10,7 @@ Sub-phase numbers refer to `docs/SPEC.md` Section 21. Tick a box only when its "
 
 ## M1 — Text diary in the browser
 
-- [x] 1.0 Foundations (monorepo, tooling, skeleton services) — S3 storage container deferred to 1.5 (MinIO no longer ships community images; choose Garage/alternative then)
+- [x] 1.0 Foundations (monorepo, tooling, skeleton services) — S3 storage container added in 1.5 (SeaweedFS; MinIO no longer ships community images)
 - [x] 1.1 Database, migrations & RLS — dev seed moved to 1.4 (encrypted columns need the 1.2 crypto core)
 - [x] 1.2 Crypto core & key service
 - [x] 1.3 Auth, sessions & devices (email + password; Google & Turnstile deferred to M5; the verified-email guard is attached to upload init in 1.5)
@@ -22,7 +22,7 @@ Sub-phase numbers refer to `docs/SPEC.md` Section 21. Tick a box only when its "
 
 ## M2 — Voice & video entries
 
-- [ ] 1.5 Object storage & resumable uploads
+- [x] 1.5 Object storage & resumable uploads — the `expire_uploads` job body is implemented and tested; it is scheduled with the 1.6 queues. The global storage soft limit (U7) and same-file de-duplication (U8) arrive with media processing (1.7), when processed sizes and verified hashes exist.
 - [ ] 1.6 Job system: outbox, queues, retries, DLQ, live status
 - [ ] 1.7 Media processing worker
 - [ ] 1.8 AI Gateway

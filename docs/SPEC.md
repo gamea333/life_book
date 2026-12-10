@@ -2,7 +2,7 @@
 ## Complete Project Specification, Architecture & Phased Build Plan
 
 > **Working name:** Lifebook (rename freely; search-replace `lifebook`).
-> **Version:** 1.7 — December 2026 (see Changelog at the end)
+> **Version:** 1.8 — December 2026 (see Changelog at the end)
 > **Goal:** A production-grade, privacy-first, AI-assisted multi-diary platform that is **web-first now**, **mobile-app (APK) ready by design**, runs on **₹0 / free tiers**, and is strong enough to showcase on a resume.
 
 ---
@@ -275,7 +275,7 @@ Format: **ID — story** → acceptance criteria.
 | Database | **PostgreSQL 18 + pgvector** (`pgvector/pgvector:pg18` image; native `uuidv7()`) | Relational + vectors + full-text in one DB |
 | Cache / queue backend | **Redis 7** (or Valkey) | Rate limits, BullMQ, caching, pub/sub for SSE |
 | Job queue | **BullMQ** + Postgres **outbox** table | Reliable, retries, backoff, DLQ, repeatable jobs |
-| Object storage | **S3 API**: MinIO locally (or Garage), **Cloudflare R2** in prod | Free egress, S3-compatible |
+| Object storage | **S3 API**: SeaweedFS locally, **Cloudflare R2** in prod | Free egress, S3-compatible |
 | Media processing | **ffmpeg** (in worker image) | Transcode, extract audio, thumbnails, silence trim |
 | Auth | Own implementation: **argon2** (passwords), **jose** (JWT), **arctic** (Google OAuth) | Full control, mobile-friendly, great learning |
 | Email | **Resend** free tier (or Brevo) | Verification/reset emails |
@@ -494,7 +494,7 @@ sequenceDiagram
   loop each 8MB part (resumable)
     C->>R2: PUT part
   end
-  C->>A: POST /v1/uploads/{id}/complete {parts[]}
+  C->>A: POST /v1/uploads/{id}/complete (server lists the parts itself)
   A->>R2: CompleteMultipartUpload
   A->>A: entry.status = UPLOADED, outbox media.uploaded
   A-->>C: 202 Accepted
@@ -1136,7 +1136,7 @@ Built into the backend **in Phase 1**; mobile client in Phase 6.
 | Level | Tooling | What |
 |---|---|---|
 | Unit | Vitest | crypto (round-trip, AAD tamper detection, chunked stream, range mapping), rate limiter, budget math, RRF merge, temporal parser, state machine transitions, prompt output validation |
-| Integration (API) | Vitest + `app.inject()` + **Testcontainers** (Postgres+pgvector, Redis, MinIO) | every endpoint: happy path, auth, RLS isolation (user A cannot see B), validation, idempotency, version conflicts |
+| Integration (API) | Vitest + `app.inject()` + **Testcontainers** (Postgres+pgvector, Redis, SeaweedFS S3) | every endpoint: happy path, auth, RLS isolation (user A cannot see B), validation, idempotency, version conflicts |
 | Worker | Vitest + Testcontainers + fake AI providers | pipeline end-to-end with fixtures (short wav/mp4), retries, DLQ, deferral on quota |
 | Contract | OpenAPI diff check in CI | no accidental breaking changes to `/v1` |
 | E2E | Playwright | sign up → create diary → write entry → record audio (fake media stream) → see READY → search → ask |
@@ -1154,8 +1154,8 @@ Built into the backend **in Phase 1**; mobile client in Phase 6.
 ### 20.1 Environments
 | Env | Where | AI mode | Storage |
 |---|---|---|---|
-| local | Docker Compose on laptop | fake (default) / real (opt-in) | MinIO |
-| test (CI) | GitHub Actions + Testcontainers | fake | MinIO |
+| local | Docker Compose on laptop | fake (default) / real (opt-in) | SeaweedFS |
+| test (CI) | GitHub Actions + Testcontainers | fake | SeaweedFS |
 | prod | Oracle VM + Vercel + R2 | real | R2 |
 | (optional) staging | same VM, separate compose project & DB | real, tiny budgets | R2 `staging-` prefix |
 
@@ -1236,7 +1236,7 @@ Phase 7  v2 features ......................... ongoing
 **Tasks**
 - pnpm workspace + Turborepo; packages: `shared`, `config`, `db`, `crypto`, `observability`, `upload`; apps: `api`, `worker`.
 - tsconfig strict presets, ESLint flat config, Prettier, lefthook, commitlint.
-- `compose.dev.yml`: postgres (pgvector), redis, minio (+ bucket init), mailpit (local email catcher).
+- `compose.dev.yml`: postgres (pgvector), redis, seaweedfs (S3; bucket via `pnpm storage:setup`), mailpit (local email catcher).
 - Config loader with Zod (`packages/shared/config`) — app fails fast on bad env.
 - Fastify app factory `buildApp()`, plugins: request-id, pino logger with redaction, error handler (problem+json), CORS, helmet headers, `/healthz`, `/readyz`.
 - Worker skeleton connecting to Redis, graceful shutdown.
@@ -1325,14 +1325,14 @@ Phase 7  v2 features ......................... ongoing
 #### 1.5 Object storage & resumable uploads
 **Goal:** Direct-to-storage, resumable, mobile-friendly uploads.
 **Tasks**
-- S3 client (MinIO/R2) config; buckets/prefixes: `inbox/`, `media/`, `exports/`, `backups/`.
+- S3 client (SeaweedFS/R2) config; buckets/prefixes: `inbox/`, `media/`, `exports/`, `backups/`.
 - `POST /uploads` validates mime, size, user quota, email verified, entry ownership; creates multipart upload; returns presigned part URLs (expire 1h).
 - `GET /uploads/{id}` lists uploaded parts (ListParts) for resume; `POST /uploads/{id}/parts` for more URLs.
 - `POST /uploads/{id}/complete` → CompleteMultipartUpload → verify size → entry `UPLOADED` → outbox `media.uploaded`.
 - Abort + expiry job for stale uploads (> 24h) + R2 lifecycle rule on `inbox/`.
 - `packages/upload`: resumable client (part size 8 MB, 3 parallel parts, retry with backoff, resume from server state) usable in browser + RN.
 **Done-when**
-- [ ] Integration: upload 30 MB file in parts to MinIO, kill midway, resume, complete → object exists, size matches.
+- [ ] Integration: upload 30 MB file in parts to S3 storage, kill midway, resume, complete → object exists, size matches.
 - [ ] Upload with wrong mime / oversize / over quota → 4xx with proper code.
 - [ ] Complete with missing part → 400 `UPLOAD_INCOMPLETE`.
 - [ ] Expired uploads aborted by job.
@@ -1762,6 +1762,7 @@ Phase 7  v2 features ......................... ongoing
 | 409 | `IDEMPOTENCY_IN_PROGRESS` | Same key, first request still running |
 | 410 | `ENTRY_DELETED` | Entry was deleted |
 | 410 | `SYNC_RESET_REQUIRED` | Cursor too old |
+| 410 | `UPLOAD_EXPIRED` | Upload aborted or past its 24 h; start a new one |
 | 413 | `UPLOAD_TOO_LARGE` | File too big |
 | 413 | `ENTRY_TOO_LARGE` | Text too big |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | Mime not allowed |
@@ -1817,6 +1818,8 @@ S3_REGION=auto
 S3_ACCESS_KEY_ID=
 S3_SECRET_ACCESS_KEY=
 S3_BUCKET=lifebook
+S3_PUBLIC_ENDPOINT=                    # optional: endpoint clients use for presigned URLs, if different
+S3_FORCE_PATH_STYLE=true
 UPLOAD_PART_SIZE_MB=8
 USER_STORAGE_QUOTA_MB=500
 GLOBAL_STORAGE_SOFT_LIMIT_GB=8
@@ -1934,6 +1937,7 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context → Decision �
 
 | Version | Date | Change |
 |---|---|---|
+| 1.8 | 2026-12-11 | Object storage and resumable uploads (ADR 0005): SeaweedFS replaces MinIO for local development and tests (MinIO stopped publishing community images); `POST /uploads` creates the voice/video entry and is idempotent per entry and file (it resumes the upload in progress); `GET /uploads/{id}` returns presigned URLs for missing parts; completion verifies parts via ListParts on the server, so clients send no part list; uploads in progress count against the storage quota; new error code `UPLOAD_EXPIRED` (410); `S3_PUBLIC_ENDPOINT` and `S3_FORCE_PATH_STYLE` settings; `expire_uploads` job (scheduled with the 1.6 queues); per-user limit of 60 upload starts an hour. |
 | 1.7 | 2026-12-11 | Day pages and editor (ADR 0015): autosave writes an IndexedDB draft first and deletes it only once the server confirms; a `409` or stale draft shows a conflict banner (keep mine / load latest) instead of merging; drafts are cleared on sign-out; day navigation uses `history.pushState` so pages can flip; calendar weeks start on Monday. |
 | 1.6 | 2026-12-11 | Web app started (Next.js 16, React 19, Tailwind 4): typed API client written over the shared Zod schemas instead of OpenAPI codegen (ADR 0002); e2e tests run an isolated API (:4100) and web build (:3100) against the dev datastores; accessibility checked with axe in Playwright. |
 | 1.5 | 2026-12-11 | Diaries, entries and day pages implemented (ADR 0012): no-op writes succeed regardless of version; `409 VERSION_CONFLICT` carries `currentVersion`; `content_hash` is a keyed HMAC; Tiptap documents restricted to the editor's nodes/marks (links http/https/mailto only), max depth 32; `IDEMPOTENCY_IN_PROGRESS` error code; `purge_deleted` discovers users through a SECURITY DEFINER function (migration 0003); dev seed via `pnpm db:seed`. |
