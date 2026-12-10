@@ -16,7 +16,7 @@ Sub-phase numbers refer to `docs/SPEC.md` Section 21. Tick a box only when its "
 - [x] 1.3 Auth, sessions & devices (email + password; Google & Turnstile deferred to M5; the verified-email guard is attached to upload init in 1.5)
 - [x] 1.4 Diaries, entries & day pages (text) + dev seed script — `purge_deleted` is implemented and tested; scheduling it as a repeatable job arrives with the 1.6 queues. `POST /diaries/{id}/lock` lands with locked diaries (2.8).
 - [x] 2.0 Design system & app shell — accessibility gate is an axe (WCAG 2 A/AA) Playwright check in both themes, the rule engine Lighthouse uses; a Lighthouse run itself was not automated
-- [ ] 2.1 Auth screens
+- [x] 2.1 Auth screens — Google button and Turnstile widget deferred to M5 with their backend (see 1.3); e2e in `apps/web/e2e` (`pnpm --filter @lifebook/web e2e`, needs `pnpm infra:up`)
 - [ ] 2.2 Diaries dashboard
 - [ ] 2.3 Day pages, timeline & editor
 
