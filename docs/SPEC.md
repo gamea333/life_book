@@ -1934,6 +1934,7 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context â†’ Decision â
 
 | Version | Date | Change |
 |---|---|---|
+| 1.6 | 2026-12-11 | Web app started (Next.js 16, React 19, Tailwind 4): typed API client written over the shared Zod schemas instead of OpenAPI codegen (ADR 0002); e2e tests run an isolated API (:4100) and web build (:3100) against the dev datastores; accessibility checked with axe in Playwright. |
 | 1.5 | 2026-12-11 | Diaries, entries and day pages implemented (ADR 0012): no-op writes succeed regardless of version; `409 VERSION_CONFLICT` carries `currentVersion`; `content_hash` is a keyed HMAC; Tiptap documents restricted to the editor's nodes/marks (links http/https/mailto only), max depth 32; `IDEMPOTENCY_IN_PROGRESS` error code; `purge_deleted` discovers users through a SECURITY DEFINER function (migration 0003); dev seed via `pnpm db:seed`. |
 | 1.4 | 2026-12-11 | Auth implemented (ADR 0014): EdDSA access tokens, refresh families with 10 s grace, cookie only with `X-Client: web/*`, `AUTH_TOKEN_INVALID` error code, SMTP mailer (Resend via SMTP in prod). |
 | 1.3 | 2026-12-11 | Crypto core implemented (ADR 0004): media header is 29 bytes (`LBKM`); KEKs load from `KEK_V<n>_PATH` (prod) or `KEK_V<n>` (dev); libsodium sumo build. |
