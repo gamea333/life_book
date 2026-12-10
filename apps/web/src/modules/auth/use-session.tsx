@@ -4,6 +4,7 @@ import type { LoginRequest } from '@lifebook/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { api } from '@/lib/api';
+import { clearDrafts } from '../editor/entry-drafts';
 import { deviceName } from './device-name';
 import { sessionStore, type Session } from './session-store';
 
@@ -62,6 +63,8 @@ export function useSession() {
       // Nothing from the previous user may survive in memory.
       queryClient.clear();
       localStorage.removeItem(SESSION_HINT);
+      // Unsaved drafts are plaintext on this device: a shared computer must not keep them.
+      void clearDrafts();
       sessionStore.signedOut();
     }
   }, [queryClient]);

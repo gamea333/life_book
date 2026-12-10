@@ -143,3 +143,110 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/*
+ * Entry text on a paper page. Every block keeps the page's 2rem line height and no vertical
+ * margins, so writing stays on the ruled lines.
+ */
+.lb-prose {
+  min-height: 6rem;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+.lb-prose > * + * {
+  margin-top: 0;
+}
+.lb-prose h1 {
+  font-size: 1.6em;
+  font-weight: 700;
+}
+.lb-prose h2 {
+  font-size: 1.35em;
+  font-weight: 700;
+}
+.lb-prose h3 {
+  font-size: 1.15em;
+  font-weight: 600;
+}
+.lb-prose ul,
+.lb-prose ol {
+  padding-left: 1.5em;
+}
+.lb-prose ul {
+  list-style: disc;
+}
+.lb-prose ol {
+  list-style: decimal;
+}
+.lb-prose ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 0.25em;
+}
+.lb-prose ul[data-type='taskList'] li {
+  display: flex;
+  gap: 0.5em;
+}
+.lb-prose ul[data-type='taskList'] li > label {
+  flex: none;
+  user-select: none;
+}
+.lb-prose ul[data-type='taskList'] li > div {
+  flex: 1;
+}
+.lb-prose ul[data-type='taskList'] li[data-checked='true'] > div {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.lb-prose input[type='checkbox'] {
+  accent-color: var(--primary);
+  width: 1rem;
+  height: 1rem;
+  vertical-align: middle;
+}
+.lb-prose blockquote {
+  border-left: 3px solid var(--paper-margin);
+  padding-left: 1em;
+  font-style: italic;
+}
+.lb-prose code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.85em;
+  background: oklch(0.5 0 0 / 0.1);
+  border-radius: 0.25rem;
+  padding: 0.1em 0.3em;
+}
+.lb-prose pre {
+  background: oklch(0.5 0 0 / 0.1);
+  border-radius: 0.375rem;
+  padding: 0 0.75em;
+  overflow-x: auto;
+}
+.lb-prose pre code {
+  background: none;
+  padding: 0;
+}
+.lb-prose hr {
+  border: 0;
+  border-top: 1px dashed var(--paper-margin);
+  margin: calc(1rem - 0.5px) 0;
+}
+.lb-prose mark {
+  background: oklch(0.92 0.15 100 / 0.7);
+  color: inherit;
+  border-radius: 0.15em;
+}
+.dark .lb-prose mark {
+  background: oklch(0.6 0.13 95 / 0.45);
+}
+.lb-prose a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: inherit;
+}
+.lb-prose p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: color-mix(in oklch, var(--paper-ink) 50%, transparent);
+}

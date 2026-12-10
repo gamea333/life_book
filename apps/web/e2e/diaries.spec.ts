@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { API_URL, createVerifiedUser, PASSWORD, signIn } from './fixtures';
+import { createDiaryViaApi, createVerifiedUser, signIn } from './fixtures';
 
 const diaryList = (page: Page) => page.getByRole('list', { name: 'Diaries', exact: true });
 const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Diaries' });
@@ -61,14 +61,7 @@ test.describe('diaries dashboard', () => {
 
   test('rolls back optimistic changes when the server fails', async ({ page, request }) => {
     const email = await createVerifiedUser(request);
-    const login = await request.post(`${API_URL}/v1/auth/login`, {
-      data: { email, password: PASSWORD, device: { name: 'setup', platform: 'web' } },
-    });
-    const { accessToken } = (await login.json()) as { accessToken: string };
-    await request.put(`${API_URL}/v1/diaries/${crypto.randomUUID()}`, {
-      headers: { authorization: `Bearer ${accessToken}` },
-      data: { name: 'Keep me' },
-    });
+    await createDiaryViaApi(request, email, 'Keep me');
     await signIn(page, email);
 
     await page.route('**/v1/diaries/*', (route) =>

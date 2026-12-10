@@ -58,3 +58,22 @@ export async function signIn(page: Page, email: string, password = PASSWORD) {
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Your diaries' })).toBeVisible();
 }
+
+/** Creates a diary straight through the API and returns its id. */
+export async function createDiaryViaApi(
+  request: APIRequestContext,
+  email: string,
+  name: string,
+): Promise<string> {
+  const login = await request.post(`${API_URL}/v1/auth/login`, {
+    data: { email, password: PASSWORD, device: { name: 'setup', platform: 'web' } },
+  });
+  const { accessToken } = (await login.json()) as { accessToken: string };
+  const id = crypto.randomUUID();
+  const created = await request.put(`${API_URL}/v1/diaries/${id}`, {
+    headers: { authorization: `Bearer ${accessToken}` },
+    data: { name },
+  });
+  if (!created.ok()) throw new Error(`Creating diary failed: ${String(created.status())}`);
+  return id;
+}
