@@ -5,3 +5,7 @@ export * as schema from './schema';
 export * from './audit';
 export * from './user-keys';
 export * from './auth-lookups';
+export * from './outbox';
+export * from './purge';
+export * from './summary-staleness';
+export * from './sync-changes';

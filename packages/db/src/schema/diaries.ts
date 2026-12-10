@@ -17,9 +17,9 @@ import { diaryTemplate, entryStatus, entryType, mediaKind, uploadStatus } from '
 import { users } from './identity';
 
 export interface DiaryTheme {
-  font?: string;
-  paper?: string;
-  lines?: 'lined' | 'dotted' | 'blank';
+  font?: string | undefined;
+  paper?: string | undefined;
+  lines?: 'lined' | 'dotted' | 'blank' | undefined;
 }
 
 export interface LockKdfParams {
