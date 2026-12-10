@@ -92,6 +92,8 @@ export const putDiaryRequestSchema = z.object({
   version: versionSchema.optional(),
 });
 export type PutDiaryRequest = z.infer<typeof putDiaryRequestSchema>;
+/** What clients send: fields with server-side defaults may be omitted. */
+export type PutDiaryInput = z.input<typeof putDiaryRequestSchema>;
 
 export const patchDiaryRequestSchema = z
   .object({
