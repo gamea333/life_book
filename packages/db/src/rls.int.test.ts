@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTenant } from '../test/tenant-fixture';
 import { createDatabase, type Transaction } from './client';
 import { diaries } from './schema';
 import { withUser } from './with-user';
+import { isolatedDatabase } from '../test/isolated-database';
+
+const urls = await isolatedDatabase();
 
 /** Tables isolated per user. `users` is keyed by `id`, all others by `user_id`. */
 const USER_TABLES = [
@@ -29,8 +32,8 @@ const USER_TABLES = [
 ];
 const SYSTEM_TABLES = ['ai_usage', 'audit_log', 'jobs_log', 'outbox'];
 
-const owner = createDatabase({ url: inject('ownerUrl'), maxConnections: 2 });
-const app = createDatabase({ url: inject('appUrl'), maxConnections: 2 });
+const owner = createDatabase({ url: urls.ownerUrl, maxConnections: 2 });
+const app = createDatabase({ url: urls.appUrl, maxConnections: 2 });
 
 let userA: string;
 let userB: string;

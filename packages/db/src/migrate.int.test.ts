@@ -1,8 +1,11 @@
-import { afterAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
 import { runMigrations } from './migrate';
+import { isolatedDatabase } from '../test/isolated-database';
 
-const owner = new pg.Pool({ connectionString: inject('ownerUrl'), max: 1 });
+const urls = await isolatedDatabase();
+
+const owner = new pg.Pool({ connectionString: urls.ownerUrl, max: 1 });
 
 afterAll(async () => {
   await owner.end();
@@ -18,7 +21,7 @@ describe('migrations', () => {
       ).rows[0]?.n;
     const before = await count();
 
-    await runMigrations(inject('ownerUrl'));
+    await runMigrations(urls.ownerUrl);
 
     expect(before).toBeGreaterThan(0);
     expect(await count()).toBe(before);
