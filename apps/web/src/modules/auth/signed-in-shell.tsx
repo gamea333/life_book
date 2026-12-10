@@ -1,0 +1,50 @@
+'use client';
+
+import { useParams, usePathname, useRouter } from 'next/navigation';
+import { useEffect, type ReactNode } from 'react';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useDiaries } from '@/modules/diaries/diary-queries';
+import { AppShell } from '@/modules/shell/app-shell';
+import { UserMenu } from './user-menu';
+import { useSession } from './use-session';
+import { VerifyEmailBanner } from './verify-email-banner';
+
+function DiariesShell({
+  children,
+  user,
+}: {
+  children: ReactNode;
+  user: Parameters<typeof UserMenu>[0]['user'];
+}) {
+  const { data: diaries } = useDiaries();
+  const { diaryId } = useParams<{ diaryId?: string }>();
+  return (
+    <AppShell diaries={diaries} activeDiaryId={diaryId} userMenu={<UserMenu user={user} />}>
+      {!user.emailVerified && <VerifyEmailBanner email={user.email} />}
+      {children}
+    </AppShell>
+  );
+}
+
+/** Guards the signed-in app: restores the session, or sends the visitor to sign in. */
+export function SignedInShell({ children }: { children: ReactNode }) {
+  const { session } = useSession();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (session.status === 'anonymous') {
+      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    }
+  }, [session.status, router, pathname]);
+
+  if (session.status !== 'authenticated') {
+    return (
+      <div className="flex min-h-dvh items-center justify-center" aria-busy="true">
+        <Skeleton className="h-6 w-40" />
+        <span className="sr-only">Loading</span>
+      </div>
+    );
+  }
+  return <DiariesShell user={session.user}>{children}</DiariesShell>;
+}

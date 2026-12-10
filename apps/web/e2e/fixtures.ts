@@ -1,0 +1,60 @@
+import { randomUUID } from 'node:crypto';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
+
+export const API_URL = 'http://localhost:4100';
+const MAILPIT_URL = 'http://localhost:8025';
+export const PASSWORD = 'violet-harbour-lantern-42';
+
+export const uniqueEmail = () => `e2e-${randomUUID()}@example.com`;
+
+interface MailpitSearch {
+  messages: { ID: string; Subject: string }[];
+}
+
+/** The newest link in an email to `to` whose subject matches, from the dev Mailpit inbox. */
+export async function emailLink(
+  request: APIRequestContext,
+  to: string,
+  subject: RegExp,
+): Promise<string> {
+  let link: string | undefined;
+  await expect
+    .poll(
+      async () => {
+        const search = (await (
+          await request.get(`${MAILPIT_URL}/api/v1/search`, { params: { query: `to:"${to}"` } })
+        ).json()) as MailpitSearch;
+        const message = search.messages.find((m) => subject.test(m.Subject));
+        if (!message) return null;
+        const { Text } = (await (
+          await request.get(`${MAILPIT_URL}/api/v1/message/${message.ID}`)
+        ).json()) as { Text: string };
+        link = /https?:\/\/\S+token=[\w-]+/.exec(Text)?.[0];
+        return link ?? null;
+      },
+      { timeout: 15_000 },
+    )
+    .not.toBeNull();
+  return link as string;
+}
+
+/** Registers and verifies a user through the API, without the UI. */
+export async function createVerifiedUser(request: APIRequestContext): Promise<string> {
+  const email = uniqueEmail();
+  const registered = await request.post(`${API_URL}/v1/auth/register`, {
+    data: { email, password: PASSWORD, displayName: 'E2E User', timezone: 'Asia/Kolkata' },
+  });
+  expect(registered.status()).toBe(202);
+  const token = new URL(await emailLink(request, email, /Verify/)).searchParams.get('token');
+  const verified = await request.post(`${API_URL}/v1/auth/verify-email`, { data: { token } });
+  expect(verified.status()).toBe(204);
+  return email;
+}
+
+export async function signIn(page: Page, email: string, password = PASSWORD) {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Your diaries' })).toBeVisible();
+}

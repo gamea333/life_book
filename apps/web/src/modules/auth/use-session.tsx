@@ -1,0 +1,74 @@
+'use client';
+
+import type { LoginRequest } from '@lifebook/shared';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { api } from '@/lib/api';
+import { deviceName } from './device-name';
+import { sessionStore, type Session } from './session-store';
+
+let restoring: Promise<void> | null = null;
+const LOADING: Session = { status: 'loading' };
+
+/**
+ * Non-secret hint that this browser has signed in, so anonymous visitors do not fire a refresh
+ * request that can only fail. The session itself is the httpOnly refresh cookie.
+ */
+const SESSION_HINT = 'lifebook:signed-in';
+
+/** Restores the session from the refresh cookie once per page load (silent sign-in). */
+function restoreOnce(): Promise<void> {
+  restoring ??= (async () => {
+    if (localStorage.getItem(SESSION_HINT) === null) {
+      sessionStore.signedOut();
+      return;
+    }
+    try {
+      if (await api.auth.restore()) {
+        sessionStore.signedIn(await api.me.get());
+        return;
+      }
+    } catch {
+      // Network or server errors leave the user signed out; they can sign in again.
+    }
+    localStorage.removeItem(SESSION_HINT);
+    sessionStore.signedOut();
+  })();
+  return restoring;
+}
+
+export function useSession() {
+  const session = useSyncExternalStore(sessionStore.subscribe, sessionStore.get, () => LOADING);
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (session.status === 'loading') void restoreOnce();
+  }, [session.status]);
+
+  const login = useCallback(async (credentials: Omit<LoginRequest, 'device'>) => {
+    const { user } = await api.auth.login({
+      ...credentials,
+      device: { name: deviceName(navigator.userAgent), platform: 'web' },
+    });
+    localStorage.setItem(SESSION_HINT, '1');
+    sessionStore.signedIn(user);
+    return user;
+  }, []);
+
+  const logout = useCallback(async () => {
+    try {
+      await api.auth.logout();
+    } finally {
+      // Nothing from the previous user may survive in memory.
+      queryClient.clear();
+      localStorage.removeItem(SESSION_HINT);
+      sessionStore.signedOut();
+    }
+  }, [queryClient]);
+
+  const refreshUser = useCallback(async () => {
+    sessionStore.signedIn(await api.me.get());
+  }, []);
+
+  return { session, login, logout, refreshUser };
+}

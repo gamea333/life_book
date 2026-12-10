@@ -19,6 +19,8 @@ export default defineConfig({
     {
       command: 'pnpm --filter @lifebook/api e2e:server',
       url: `${API_URL}/healthz`,
+      // Short-lived access tokens make every test exercise silent refresh.
+      env: { ACCESS_TOKEN_TTL_SECONDS: '5' },
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
     },
