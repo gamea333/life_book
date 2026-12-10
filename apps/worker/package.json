@@ -1,0 +1,27 @@
+{
+  "name": "@lifebook/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "build": "tsup",
+    "start": "node dist/main.js",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@lifebook/observability": "workspace:*",
+    "@lifebook/shared": "workspace:*",
+    "ioredis": "^6.1.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@lifebook/config": "workspace:*",
+    "@types/node": "^26.6.0",
+    "tsup": "^9.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
