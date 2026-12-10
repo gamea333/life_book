@@ -12,6 +12,8 @@ export const problemSchema = z.object({
   detail: z.string().optional(),
   requestId: z.string(),
   errors: z.array(z.object({ path: z.string(), message: z.string() })).optional(),
+  /** With VERSION_CONFLICT: the server's current version of the resource. */
+  currentVersion: z.number().int().optional(),
 });
 
 export type Problem = z.infer<typeof problemSchema>;
@@ -29,5 +31,12 @@ export class AppError extends Error {
   ) {
     super(message ?? code);
     this.status = ERROR_CODES[code];
+  }
+}
+
+/** Optimistic-concurrency failure: the client's version is stale (docs/SPEC.md Section 12). */
+export class VersionConflictError extends AppError {
+  constructor(readonly currentVersion: number) {
+    super('VERSION_CONFLICT', `Current version is ${String(currentVersion)}`);
   }
 }
