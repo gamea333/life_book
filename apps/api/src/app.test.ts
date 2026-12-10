@@ -118,3 +118,27 @@ describe('openapi', () => {
     );
   });
 });
+
+describe('cors', () => {
+  it('lets the web app use every method the API exposes, and nobody else', async () => {
+    await startApp();
+    const preflight = (origin: string) =>
+      app.inject({
+        method: 'OPTIONS',
+        url: '/v1/diaries/x',
+        headers: {
+          origin,
+          'access-control-request-method': 'DELETE',
+          'access-control-request-headers': 'authorization,content-type,idempotency-key',
+        },
+      });
+
+    const allowed = await preflight('http://localhost:3000');
+    expect(allowed.headers['access-control-allow-origin']).toBe('http://localhost:3000');
+    expect(String(allowed.headers['access-control-allow-methods']).split(/, */)).toEqual(
+      expect.arrayContaining(['PUT', 'PATCH', 'DELETE']),
+    );
+    const foreign = await preflight('https://evil.example');
+    expect(foreign.headers['access-control-allow-origin']).toBeUndefined();
+  });
+});

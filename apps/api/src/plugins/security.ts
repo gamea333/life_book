@@ -17,6 +17,7 @@ export const securityPlugin = fp(
     await app.register(cors, {
       origin: allowedOrigins,
       credentials: true,
+      methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
       exposedHeaders: ['x-request-id', 'retry-after', 'idempotent-replayed'],
     });
   },
