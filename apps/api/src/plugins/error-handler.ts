@@ -39,7 +39,10 @@ export const errorHandlerPlugin = fp((app: FastifyInstance) => {
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
     if (error instanceof AppError) {
-      return sendProblem(request, reply, error.status, error.code, { detail: error.message });
+      return sendProblem(request, reply, error.status, error.code, {
+        detail: error.message,
+        ...(error.errors && { errors: error.errors }),
+      });
     }
 
     if (hasZodFastifySchemaValidationErrors(error)) {

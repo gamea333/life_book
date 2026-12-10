@@ -1,26 +1,46 @@
+import cookie from '@fastify/cookie';
 import type { Logger } from '@lifebook/observability';
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
-import type { ApiConfig } from './config';
+import { cookieSecure, type ApiConfig } from './config';
 import { generateRequestId, REQUEST_ID_HEADER } from './lib/request-id';
+import { authRoutes } from './modules/auth/auth.routes';
+import { AuthService } from './modules/auth/auth.service';
+import { devicesRoutes } from './modules/devices/devices.routes';
 import { healthRoutes } from './modules/health/health.routes';
 import type { ReadinessCheck } from './modules/health/readiness';
-import { datastoreChecks, datastoresPlugin } from './plugins/datastores';
+import { meRoutes } from './modules/me/me.routes';
+import { authenticatePlugin } from './plugins/authenticate';
 import { errorHandlerPlugin } from './plugins/error-handler';
 import { openApiPlugin } from './plugins/openapi';
+import { DEFAULT_RATE_LIMITS, rateLimitPlugin, type RateLimits } from './plugins/rate-limit';
 import { securityPlugin } from './plugins/security';
+import type { AppServices } from './services';
 
 export interface BuildAppOptions {
   config: ApiConfig;
+  services: AppServices;
   logger?: Logger;
-  /** Override dependency checks (tests). When omitted, real Postgres/Redis connections are opened. */
+  /** Override dependency checks (tests). */
   readinessChecks?: ReadinessCheck[];
+  rateLimits?: RateLimits;
+  /** Redis key prefix for rate-limit counters (tests isolate themselves with a unique one). */
+  rateLimitNamespace?: string;
+}
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    authService: AuthService;
+  }
 }
 
 export async function buildApp({
   config,
+  services,
   logger,
   readinessChecks,
+  rateLimits = DEFAULT_RATE_LIMITS,
+  rateLimitNamespace = 'lifebook-rl:',
 }: BuildAppOptions): Promise<FastifyInstance> {
   const loggerInstance: FastifyBaseLogger | undefined = logger;
   const app = Fastify({
@@ -38,17 +58,38 @@ export async function buildApp({
   await app.register(errorHandlerPlugin);
   await app.register(securityPlugin, { allowedOrigins: [config.APP_URL] });
   await app.register(openApiPlugin, { exposeUi: config.NODE_ENV === 'development' });
+  await app.register(cookie);
+  await app.register(rateLimitPlugin, { redis: services.redis, nameSpace: rateLimitNamespace });
 
-  let checks = readinessChecks;
-  if (!checks) {
-    await app.register(datastoresPlugin, {
-      databaseUrl: config.DATABASE_URL,
-      redisUrl: config.REDIS_URL,
-    });
-    checks = datastoreChecks(app);
-  }
+  const { db } = services.database;
+  const auth = new AuthService({
+    db,
+    keyService: services.keyService,
+    mailer: services.mailer,
+    accessTokens: services.accessTokens,
+    appUrl: config.APP_URL,
+    refreshTokenTtlDays: config.REFRESH_TOKEN_TTL_DAYS,
+    logger: app.log,
+  });
+  app.decorate('authService', auth);
+  app.addHook('onClose', () => auth.drainEmails());
 
-  await app.register(healthRoutes, { checks });
+  await app.register(authenticatePlugin, { db, accessTokens: services.accessTokens });
+
+  await app.register(healthRoutes, { checks: readinessChecks ?? services.readinessChecks });
+  await app.register(
+    async (v1) => {
+      await v1.register(authRoutes, {
+        prefix: '/auth',
+        auth,
+        rateLimits,
+        cookieSecure: cookieSecure(config),
+      });
+      await v1.register(meRoutes, { db });
+      await v1.register(devicesRoutes, { db, auth });
+    },
+    { prefix: '/v1' },
+  );
 
   return app;
 }

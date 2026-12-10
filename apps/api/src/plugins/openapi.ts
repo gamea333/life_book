@@ -16,6 +16,9 @@ export const openApiPlugin = fp(async (app: FastifyInstance, { exposeUi }: OpenA
       openapi: '3.1.0',
       info: { title: 'Lifebook API', version: '0.1.0' },
       servers: [{ url: '/' }],
+      components: {
+        securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },
+      },
     },
     transform: jsonSchemaTransform,
   });

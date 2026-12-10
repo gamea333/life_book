@@ -1,10 +1,13 @@
+import { loadKeyringFromEnv } from '@lifebook/crypto';
 import { createLogger, startTelemetry } from '@lifebook/observability';
 import { ConfigError } from '@lifebook/shared';
 import { buildApp } from './app';
 import { loadApiConfig } from './config';
+import { createServices } from './services';
 
 async function main() {
   const config = loadApiConfig();
+  const keyring = loadKeyringFromEnv();
   const stopTelemetry = startTelemetry({
     serviceName: 'lifebook-api',
     endpoint: config.OTEL_EXPORTER_OTLP_ENDPOINT,
@@ -15,11 +18,13 @@ async function main() {
     pretty: config.NODE_ENV === 'development',
   });
 
-  const app = await buildApp({ config, logger });
+  const services = createServices(config, { keyring, logger });
+  const app = await buildApp({ config, services, logger });
 
   const shutdown = async (signal: string) => {
     logger.info({ signal }, 'shutting down');
     await app.close();
+    await services.close();
     await stopTelemetry();
     process.exit(0);
   };
@@ -30,7 +35,7 @@ async function main() {
 }
 
 main().catch((error: unknown) => {
-  if (error instanceof ConfigError) {
+  if (error instanceof ConfigError || error instanceof TypeError) {
     console.error(error.message);
   } else {
     console.error('API failed to start:', error);

@@ -3,17 +3,23 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { buildApp } from './app';
-import { testConfig } from '../test/config';
+import { createTestApp, type TestApp } from '../test/test-app';
 
+let testApp: TestApp;
 let app: FastifyInstance;
 
 afterEach(async () => {
-  await app.close();
+  await testApp.close();
 });
 
+async function startApp() {
+  testApp = await createTestApp({ readinessChecks: [] });
+  app = testApp.app;
+  return app;
+}
+
 async function appWithTestRoutes() {
-  app = await buildApp({ config: testConfig(), readinessChecks: [] });
+  await startApp();
   const typed = app.withTypeProvider<ZodTypeProvider>();
   typed.post(
     '/test/echo',
@@ -31,7 +37,7 @@ async function appWithTestRoutes() {
 
 describe('error handling', () => {
   it('unknown route returns problem+json 404 with requestId', async () => {
-    app = await buildApp({ config: testConfig(), readinessChecks: [] });
+    await startApp();
     const res = await app.inject({ method: 'GET', url: '/nope' });
 
     expect(res.statusCode).toBe(404);
@@ -75,7 +81,7 @@ describe('error handling', () => {
 
 describe('request id', () => {
   it('reuses a valid incoming UUID and replaces anything else', async () => {
-    app = await buildApp({ config: testConfig(), readinessChecks: [] });
+    await startApp();
     const id = '0193b1c4-7d2e-7a8b-9c0d-1e2f3a4b5c6d';
 
     const kept = await app.inject({

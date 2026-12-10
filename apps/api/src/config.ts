@@ -1,16 +1,46 @@
+import { readFileSync } from 'node:fs';
 import { baseEnvSchema, loadConfig } from '@lifebook/shared';
 import { z } from 'zod';
 
-export const apiEnvSchema = baseEnvSchema.extend({
-  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-  HOST: z.string().default('0.0.0.0'),
-  APP_URL: z.url(),
-  DATABASE_URL: z.url(),
-  REDIS_URL: z.url(),
-});
+const booleanFromEnv = z.enum(['true', 'false']).transform((value) => value === 'true');
+
+export const apiEnvSchema = baseEnvSchema
+  .extend({
+    PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+    HOST: z.string().default('0.0.0.0'),
+    APP_URL: z.url(),
+    DATABASE_URL: z.url(),
+    REDIS_URL: z.url(),
+    /** Ed25519 private key: a PEM file path (production) or base64-encoded PEM (local development). */
+    JWT_PRIVATE_KEY_PATH: z.string().min(1).optional(),
+    JWT_PRIVATE_KEY: z.string().min(1).optional(),
+    ACCESS_TOKEN_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(15 * 60),
+    REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+    COOKIE_SECURE: booleanFromEnv.optional(),
+    SMTP_URL: z.url(),
+    EMAIL_FROM: z.string().min(3),
+  })
+  .refine((env) => env.JWT_PRIVATE_KEY_PATH ?? env.JWT_PRIVATE_KEY, {
+    error: 'Set JWT_PRIVATE_KEY_PATH (production) or JWT_PRIVATE_KEY (development)',
+    path: ['JWT_PRIVATE_KEY_PATH'],
+  });
 
 export type ApiConfig = z.infer<typeof apiEnvSchema>;
 
 export function loadApiConfig(env?: Record<string, string | undefined>): ApiConfig {
   return loadConfig(apiEnvSchema, env);
+}
+
+export function readJwtPrivateKeyPem(config: ApiConfig): string {
+  if (config.JWT_PRIVATE_KEY_PATH) return readFileSync(config.JWT_PRIVATE_KEY_PATH, 'utf8');
+  return Buffer.from(config.JWT_PRIVATE_KEY ?? '', 'base64').toString('utf8');
+}
+
+/** Refresh cookies are Secure everywhere except plain-http local development. */
+export function cookieSecure(config: ApiConfig): boolean {
+  return config.COOKIE_SECURE ?? config.NODE_ENV === 'production';
 }
