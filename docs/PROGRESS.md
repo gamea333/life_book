@@ -22,8 +22,8 @@ Sub-phase numbers refer to `docs/SPEC.md` Section 21. Tick a box only when its "
 
 ## M2 — Voice & video entries
 
-- [x] 1.5 Object storage & resumable uploads — the `expire_uploads` job body is implemented and tested; it is scheduled with the 1.6 queues. The global storage soft limit (U7) and same-file de-duplication (U8) arrive with media processing (1.7), when processed sizes and verified hashes exist.
-- [ ] 1.6 Job system: outbox, queues, retries, DLQ, live status
+- [x] 1.5 Object storage & resumable uploads — the `expire_uploads` job body is implemented and tested; it is scheduled with the 1.6 queues (done). The global storage soft limit (U7) and same-file de-duplication (U8) arrive with media processing (1.7), when processed sizes and verified hashes exist.
+- [x] 1.6 Job system: outbox, queues, retries, DLQ, live status — `purge_deleted`, `expire_uploads` and `reap_stuck` are scheduled. `media.uploaded` already enqueues `process_media`, but those jobs wait in the queue until the processor lands in 1.7. Text-edit analysis (debounced) is routed in 1.10. Cleanup of old `outbox`/`jobs_log` rows is left for hardening.
 - [ ] 1.7 Media processing worker
 - [ ] 1.8 AI Gateway
 - [ ] 1.9 Transcription

@@ -2,7 +2,7 @@
 ## Complete Project Specification, Architecture & Phased Build Plan
 
 > **Working name:** Lifebook (rename freely; search-replace `lifebook`).
-> **Version:** 1.8 — December 2026 (see Changelog at the end)
+> **Version:** 1.9 — December 2026 (see Changelog at the end)
 > **Goal:** A production-grade, privacy-first, AI-assisted multi-diary platform that is **web-first now**, **mobile-app (APK) ready by design**, runs on **₹0 / free tiers**, and is strong enough to showcase on a resume.
 
 ---
@@ -1937,6 +1937,7 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context → Decision �
 
 | Version | Date | Change |
 |---|---|---|
+| 1.9 | 2026-12-12 | Job system (ADR 0006): the outbox relay runs in the worker under an advisory lock (one batch at a time, strict id order) and publishes live events on per-user Redis channels; every entry status change goes through `transitionEntry` (state machine plus `entry.status_changed` outbox event); `GET /v1/events` authenticates with the bearer header (no token in the URL), sends `: ping` every `EVENTS_HEARTBEAT_SECONDS` (25) re-checking the session, and ends when the access token expires; job ids use `.` separators (`process_media.{entryId}.{uploadId}`) because BullMQ forbids `:`; the reaper re-enqueues up to 3 times, then fails the entry with `PROCESSING_TIMEOUT`, and leaves entries whose job is still queued; `jobs_log` records every attempt; Bull Board runs only in development, in the worker on 127.0.0.1:4001; worker settings `OUTBOX_POLL_MS`, `BULL_BOARD_PORT`. |
 | 1.8 | 2026-12-11 | Object storage and resumable uploads (ADR 0005): SeaweedFS replaces MinIO for local development and tests (MinIO stopped publishing community images); `POST /uploads` creates the voice/video entry and is idempotent per entry and file (it resumes the upload in progress); `GET /uploads/{id}` returns presigned URLs for missing parts; completion verifies parts via ListParts on the server, so clients send no part list; uploads in progress count against the storage quota; new error code `UPLOAD_EXPIRED` (410); `S3_PUBLIC_ENDPOINT` and `S3_FORCE_PATH_STYLE` settings; `expire_uploads` job (scheduled with the 1.6 queues); per-user limit of 60 upload starts an hour. |
 | 1.7 | 2026-12-11 | Day pages and editor (ADR 0015): autosave writes an IndexedDB draft first and deletes it only once the server confirms; a `409` or stale draft shows a conflict banner (keep mine / load latest) instead of merging; drafts are cleared on sign-out; day navigation uses `history.pushState` so pages can flip; calendar weeks start on Monday. |
 | 1.6 | 2026-12-11 | Web app started (Next.js 16, React 19, Tailwind 4): typed API client written over the shared Zod schemas instead of OpenAPI codegen (ADR 0002); e2e tests run an isolated API (:4100) and web build (:3100) against the dev datastores; accessibility checked with axe in Playwright. |

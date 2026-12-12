@@ -21,7 +21,7 @@ pnpm infra:up        # Postgres 18 (pgvector), Redis, Mailpit, SeaweedFS (S3)
 pnpm db:migrate      # apply migrations
 pnpm storage:setup   # create the bucket with CORS and lifecycle rules
 pnpm db:seed         # optional: alice@ / bob@example.com with diaries and entries
-pnpm dev             # API on :4000, worker
+pnpm dev             # API on :4000, worker (Bull Board on 127.0.0.1:4001/queues)
 ```
 
 | URL                           | What                         |
