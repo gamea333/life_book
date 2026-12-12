@@ -2,7 +2,7 @@
 ## Complete Project Specification, Architecture & Phased Build Plan
 
 > **Working name:** Lifebook (rename freely; search-replace `lifebook`).
-> **Version:** 1.10 — December 2026 (see Changelog at the end)
+> **Version:** 1.11 — December 2026 (see Changelog at the end)
 > **Goal:** A production-grade, privacy-first, AI-assisted multi-diary platform that is **web-first now**, **mobile-app (APK) ready by design**, runs on **₹0 / free tiers**, and is strong enough to showcase on a resume.
 
 ---
@@ -60,7 +60,7 @@
 - All request/response shapes are Zod schemas in packages/shared. API and clients import from there.
 - Never log diary content, transcripts, summaries, keys, tokens, or passwords.
 - Every DB query touching user data must be scoped by user_id AND rely on Postgres RLS.
-- All AI calls go through the AI Gateway (apps/worker/src/ai-gateway). Never call a provider directly.
+- All AI calls go through the AI Gateway (packages/ai-gateway). Never call a provider directly.
 - Every new endpoint: Zod schema + OpenAPI registration + integration test.
 - Every background job must be idempotent and safe to retry.
 - Use pnpm. Run `pnpm lint && pnpm typecheck && pnpm test` before declaring a task done.
@@ -614,7 +614,6 @@ lifebook/
 │   │   │   ├── main.ts
 │   │   │   ├── queues/                 # queue definitions
 │   │   │   ├── processors/             # process-media, transcribe, analyze, embed, rollups, export, purge, delete-account, rotate-keys, notify
-│   │   │   ├── ai-gateway/             # providers, limiter, budget, router, usage
 │   │   │   ├── media/                  # ffmpeg wrappers
 │   │   │   ├── embeddings/
 │   │   │   └── scheduler/
@@ -628,7 +627,8 @@ lifebook/
 │   ├── crypto/                         # envelope encryption, chunked stream crypto, client E2E helpers
 │   ├── upload/                         # resumable multipart uploader (web + mobile)
 │   ├── config/                         # eslint, tsconfig, prettier presets
-│   └── observability/                  # otel + pino setup
+│   ├── observability/                  # otel + pino setup
+│   └── ai-gateway/                     # providers, limiter, budget, router, usage, prompts
 ├── infra/
 │   ├── docker/                         # Dockerfiles (api, worker), compose files
 │   │   ├── compose.dev.yml
@@ -992,7 +992,7 @@ DEK per user (Data Encryption Key) — 256-bit random, stored wrapped in user_ke
 ## 15. AI Gateway & Token Budget Design
 
 ### 15.1 Responsibilities
-Single module (`ai-gateway`) used by worker and API:
+Single package (`packages/ai-gateway`, ADR 0008) used by worker and API:
 1. **Provider adapters** (Groq STT, Groq LLM, Gemini LLM, local whisper.cpp, local Ollama) behind interfaces `SpeechToText`, `TextGenerator`.
 2. **Rate limiter per provider+model** (Redis token buckets): RPM, RPD, TPM, TPD, audio-seconds/day — values from config.
 3. **Priority lanes:** `interactive` (Ask) > `normal` (entry analysis, STT) > `background` (rollups, re-analysis). Lower lanes can use at most X% of daily quota (e.g. background ≤ 30%) so the interactive lane always has headroom.
@@ -1774,6 +1774,7 @@ Phase 7  v2 features ......................... ongoing
 | 429 | `RATE_LIMITED` | Too many requests |
 | 429 | `AI_QUOTA_EXCEEDED` | User AI quota used up |
 | 429 | `STORAGE_QUOTA_EXCEEDED` | User storage full (could be 507) |
+| 502 | `AI_OUTPUT_INVALID` | Model reply was not valid for the expected schema, even after one repair |
 | 503 | `AI_UNAVAILABLE` | All providers down / deferred |
 | 503 | `SERVICE_STORAGE_LIMITED` | Global storage protection active |
 | 500 | `INTERNAL` | Unexpected |
@@ -1937,6 +1938,7 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context → Decision �
 
 | Version | Date | Change |
 |---|---|---|
+| 1.11 | 2026-12-12 | AI Gateway (ADR 0008): lives in `packages/ai-gateway` (shared by worker and API) instead of `apps/worker/src/ai-gateway`; embeddings route only to local providers (no `gemini_embed`); breaker state is per process; new error code `AI_OUTPUT_INVALID` (502); deferred jobs go back to the delayed set without using a retry attempt (`jobs_log` status `deferred`); a deferred call in the API is 503 `AI_UNAVAILABLE` with `Retry-After`; quota days are UTC; `GET /v1/ai/quota`. |
 | 1.10 | 2026-12-12 | Media processing (ADR 0007): files are identified by their first bytes and read with a forced ffmpeg demuxer and local-file protocol only; thumbnails are JPEG (`image/jpeg`), not WebP, because common ffmpeg builds lack a WebP encoder; audio copy is Opus 32 kbps mono in WebM (`audio/webm`) and, for video, the speech copy is `audio_stt`; converted files replace the raw upload's share of the storage quota; the verified SHA-256 of the raw file is stored on the upload; new outbox event `media.processed` queues `transcribe`; `GET /v1/entries/{id}/media`, `GET /v1/media/{id}/token` (bearer auth, 5-minute token with its own audience) and `GET /v1/media/{id}/stream?t=…` (200/206/416, `Cache-Control: private, no-store`, `Cross-Origin-Resource-Policy: cross-origin`); request logs redact `t`, `token` and `access_token` query values; worker settings `FFMPEG_PATH`, `FFPROBE_PATH` and the key-encryption keys; the worker ships as a Docker image; `MEDIA_TOO_LONG` is also raised for overlong WebM files whose duration is only known after conversion. |
 | 1.9 | 2026-12-12 | Job system (ADR 0006): the outbox relay runs in the worker under an advisory lock (one batch at a time, strict id order) and publishes live events on per-user Redis channels; every entry status change goes through `transitionEntry` (state machine plus `entry.status_changed` outbox event); `GET /v1/events` authenticates with the bearer header (no token in the URL), sends `: ping` every `EVENTS_HEARTBEAT_SECONDS` (25) re-checking the session, and ends when the access token expires; job ids use `.` separators (`process_media.{entryId}.{uploadId}`) because BullMQ forbids `:`; the reaper re-enqueues up to 3 times, then fails the entry with `PROCESSING_TIMEOUT`, and leaves entries whose job is still queued; `jobs_log` records every attempt; Bull Board runs only in development, in the worker on 127.0.0.1:4001; worker settings `OUTBOX_POLL_MS`, `BULL_BOARD_PORT`. |
 | 1.8 | 2026-12-11 | Object storage and resumable uploads (ADR 0005): SeaweedFS replaces MinIO for local development and tests (MinIO stopped publishing community images); `POST /uploads` creates the voice/video entry and is idempotent per entry and file (it resumes the upload in progress); `GET /uploads/{id}` returns presigned URLs for missing parts; completion verifies parts via ListParts on the server, so clients send no part list; uploads in progress count against the storage quota; new error code `UPLOAD_EXPIRED` (410); `S3_PUBLIC_ENDPOINT` and `S3_FORCE_PATH_STYLE` settings; `expire_uploads` job (scheduled with the 1.6 queues); per-user limit of 60 upload starts an hour. |

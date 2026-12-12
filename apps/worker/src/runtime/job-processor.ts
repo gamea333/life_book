@@ -8,10 +8,11 @@ import {
   type SystemJobData,
   type SystemJobName,
 } from '@lifebook/jobs';
+import { DeferredError } from '@lifebook/ai-gateway';
 import type { Logger } from '@lifebook/observability';
 import type { EntryStatus } from '@lifebook/shared';
 import { propagation, ROOT_CONTEXT, SpanKind, SpanStatusCode, trace } from '@opentelemetry/api';
-import { UnrecoverableError, type Job } from 'bullmq';
+import { DelayedError, UnrecoverableError, type Job } from 'bullmq';
 import { eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import { toJobError, type JobError } from './job-errors';
@@ -26,7 +27,7 @@ export interface ProcessorDeps {
 
 /** `skipped`: the idempotency guard found nothing left to do. */
 export type JobOutcome = 'completed' | 'skipped';
-type JobLogStatus = JobOutcome | 'retrying' | 'failed';
+type JobLogStatus = JobOutcome | 'retrying' | 'failed' | 'deferred';
 
 /**
  * Base for every job processor: validates the payload, continues the producer's trace, records
@@ -50,7 +51,12 @@ export abstract class JobProcessor<D extends { traceparent?: string | undefined 
     return null;
   }
 
-  async run(job: Job): Promise<JobOutcome> {
+  /**
+   * `token` is BullMQ's lock token; it lets a job that the AI Gateway deferred (budget spent,
+   * provider down) go back to the delayed set until the gateway says capacity returns, without
+   * using up one of its retry attempts.
+   */
+  async run(job: Job, token?: string): Promise<JobOutcome> {
     const attempt = job.attemptsMade + 1;
     const raw = job.data as { traceparent?: unknown } | undefined;
     const parent = propagation.extract(ROOT_CONTEXT, {
@@ -73,6 +79,13 @@ export abstract class JobProcessor<D extends { traceparent?: string | undefined 
           log.info({ outcome, durationMs }, 'job done');
           return outcome;
         } catch (err) {
+          if (err instanceof DeferredError && token !== undefined) {
+            const durationMs = Math.round(performance.now() - started);
+            await this.record(data, 'deferred', attempt, durationMs, 'AI_DEFERRED');
+            log.info({ retryAt: err.retryAt.toISOString(), reason: err.reason }, 'job deferred');
+            await job.moveToDelayed(err.retryAt.getTime(), token);
+            throw new DelayedError();
+          }
           const error = toJobError(err);
           const final = error.permanent || attempt >= (job.opts.attempts ?? 1);
           const durationMs = Math.round(performance.now() - started);

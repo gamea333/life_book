@@ -13,6 +13,7 @@
   "dependencies": {
     "@bull-board/api": "^9.14.0",
     "@bull-board/fastify": "^9.14.0",
+    "@lifebook/ai-gateway": "workspace:*",
     "@lifebook/crypto": "workspace:*",
     "@lifebook/db": "workspace:*",
     "@lifebook/jobs": "workspace:*",

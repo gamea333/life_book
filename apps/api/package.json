@@ -18,6 +18,7 @@
     "@fastify/helmet": "^13.2.1",
     "@fastify/rate-limit": "^11.3.0",
     "@fastify/swagger": "^9.9.0",
+    "@lifebook/ai-gateway": "workspace:*",
     "@lifebook/crypto": "workspace:*",
     "@lifebook/jobs": "workspace:*",
     "@lifebook/observability": "workspace:*",

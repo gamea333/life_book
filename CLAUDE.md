@@ -20,7 +20,7 @@
 - All request/response shapes are Zod schemas in `packages/shared`. API and clients import from there.
 - Every new endpoint: Zod schema + OpenAPI registration + integration test.
 - Every DB query touching user data runs inside `withUser()` (scoped by `user_id` AND Postgres RLS).
-- All AI calls go through the AI Gateway (`apps/worker/src/ai-gateway`). Never call a provider directly.
+- All AI calls go through the AI Gateway (`packages/ai-gateway`). Never call a provider directly.
 - Every background job is idempotent and safe to retry. Job payloads carry IDs only.
 - Never log diary content, transcripts, summaries, keys, tokens, or passwords.
 

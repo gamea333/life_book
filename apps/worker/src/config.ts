@@ -1,3 +1,4 @@
+import { aiEnvSchema } from '@lifebook/ai-gateway';
 import { baseEnvSchema, loadConfig } from '@lifebook/shared';
 import { storageEnvSchema } from '@lifebook/storage';
 import { z } from 'zod';
@@ -6,6 +7,7 @@ export const workerEnvSchema = baseEnvSchema.extend({
   DATABASE_URL: z.url(),
   REDIS_URL: z.url(),
   ...storageEnvSchema.shape,
+  ...aiEnvSchema.shape,
   /** Media tools; the defaults find them on PATH. */
   FFMPEG_PATH: z.string().min(1).default('ffmpeg'),
   FFPROBE_PATH: z.string().min(1).default('ffprobe'),

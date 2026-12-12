@@ -1,3 +1,4 @@
+import { DeferredError } from '@lifebook/ai-gateway';
 import {
   AppError,
   ERROR_CODES,
@@ -39,6 +40,15 @@ export const errorHandlerPlugin = fp((app: FastifyInstance) => {
   app.setNotFoundHandler((request, reply) => sendProblem(request, reply, 404, 'NOT_FOUND'));
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
+    if (error instanceof DeferredError) {
+      // Capacity is spent for now: tell the client when to come back.
+      const seconds = Math.max(1, Math.ceil((error.retryAt.getTime() - Date.now()) / 1000));
+      void reply.header('retry-after', String(seconds));
+      return sendProblem(request, reply, ERROR_CODES.AI_UNAVAILABLE, 'AI_UNAVAILABLE', {
+        detail: 'AI is busy right now; try again later',
+      });
+    }
+
     if (error instanceof AppError) {
       return sendProblem(request, reply, error.status, error.code, {
         detail: error.message,

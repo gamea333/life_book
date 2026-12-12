@@ -25,7 +25,7 @@ Sub-phase numbers refer to `docs/SPEC.md` Section 21. Tick a box only when its "
 - [x] 1.5 Object storage & resumable uploads — the `expire_uploads` job body is implemented and tested; it is scheduled with the 1.6 queues (done). The global storage soft limit (U7) and same-file de-duplication (U8) are planned with 3.4 and 1.10; see 1.7.
 - [x] 1.6 Job system: outbox, queues, retries, DLQ, live status — `purge_deleted`, `expire_uploads` and `reap_stuck` are scheduled. `media.uploaded` enqueues `process_media` (processed since 1.7). Text-edit analysis (debounced) is routed in 1.10. Cleanup of old `outbox`/`jobs_log` rows is left for hardening.
 - [x] 1.7 Media processing worker — 10-minute 1080p video (600 MB): 35 s, worker +90 MB, ffmpeg peak 316 MB. Seeking checked in Chromium (audio and H.264 video). The same-file de-duplication (U8) waits for AI results to reuse (1.10); the global storage soft limit (U7) comes with ops monitoring (3.4); deleting stored files when entries are purged comes with account deletion (1.15). Processed entries wait in `TRANSCRIBING` for 1.9.
-- [ ] 1.8 AI Gateway
+- [x] 1.8 AI Gateway — shared package `@lifebook/ai-gateway` (ADR 0008); runs in fake mode unless `AI_MODE=real`. Real adapters are tested against a stubbed `fetch` only. Nothing calls it yet: transcription (1.9) is the first caller. Limits default to published free-tier numbers and need checking before going live.
 - [ ] 1.9 Transcription
 - [ ] 1.10 Entry analysis (insights)
 - [ ] 2.4 Recording & uploads

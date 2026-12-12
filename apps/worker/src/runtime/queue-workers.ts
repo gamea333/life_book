@@ -32,10 +32,10 @@ export function startQueueWorkers(
   const workers = [...byQueue].map(([queue, named]) => {
     const worker = new Worker(
       queue,
-      async (job) => {
+      async (job, token) => {
         const processor = named.get(job.name as JobName);
         if (!processor) throw new UnrecoverableError(`No processor for job ${job.name}`);
-        return processor.run(job);
+        return processor.run(job, token);
       },
       { connection, prefix: QUEUE_PREFIX, concurrency: QUEUES[queue].concurrency },
     );

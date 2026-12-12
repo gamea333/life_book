@@ -1,3 +1,4 @@
+import { createGateway } from '@lifebook/ai-gateway';
 import { KeyService, loadKeyringFromEnv } from '@lifebook/crypto';
 import { createDatabase, createUserKeyLoader } from '@lifebook/db';
 import { JobQueues, RedisLiveEventPublisher } from '@lifebook/jobs';
@@ -52,6 +53,13 @@ async function main() {
   const store = new ObjectStore(config);
   const keyService = new KeyService({ keyring, loadUserKey: createUserKeyLoader(database.db) });
   const queues = new JobQueues(producerRedis);
+  const gateway = createGateway({
+    redis: producerRedis,
+    db: database.db,
+    env: process.env,
+    logger,
+  });
+  logger.info({ aiMode: gateway.mode }, 'ai gateway ready');
   const deps = { db: database.db, logger };
 
   const relay = new OutboxRelayLoop(

@@ -227,6 +227,9 @@ importers:
       '@fastify/swagger':
         specifier: ^9.9.0
         version: 9.9.6
+      '@lifebook/ai-gateway':
+        specifier: workspace:*
+        version: link:../../packages/ai-gateway
       '@lifebook/crypto':
         specifier: workspace:*
         version: link:../../packages/crypto
@@ -436,6 +439,9 @@ importers:
       '@bull-board/fastify':
         specifier: ^9.14.0
         version: 9.14.0(bullmq@6.7.13(ioredis@6.1.1)(pg@8.23.1))(typescript@6.0.3)
+      '@lifebook/ai-gateway':
+        specifier: workspace:*
+        version: link:../../packages/ai-gateway
       '@lifebook/crypto':
         specifier: workspace:*
         version: link:../../packages/crypto
@@ -488,6 +494,52 @@ importers:
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/ai-gateway:
+    dependencies:
+      '@lifebook/db':
+        specifier: workspace:*
+        version: link:../db
+      '@lifebook/observability':
+        specifier: workspace:*
+        version: link:../observability
+      '@lifebook/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
+      ioredis:
+        specifier: ^6.1.1
+        version: 6.1.1
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@lifebook/config':
+        specifier: workspace:*
+        version: link:../config
+      '@lifebook/jobs':
+        specifier: workspace:*
+        version: link:../jobs
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      testcontainers:
+        specifier: ^12.2.2
+        version: 12.2.2(bare-buffer@3.7.4)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3

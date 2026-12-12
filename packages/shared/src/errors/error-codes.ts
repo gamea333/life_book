@@ -31,6 +31,7 @@ export const ERROR_CODES = {
   AI_QUOTA_EXCEEDED: 429,
   STORAGE_QUOTA_EXCEEDED: 429,
   INTERNAL: 500,
+  AI_OUTPUT_INVALID: 502,
   AI_UNAVAILABLE: 503,
   SERVICE_STORAGE_LIMITED: 503,
 } as const satisfies Record<string, number>;

@@ -11,6 +11,7 @@ One file per decision: `NNNN-short-title.md`, using the template below. ADRs are
 | [0005](0005-direct-to-storage-uploads.md)     | Direct-to-storage resumable multipart uploads                             | Accepted |
 | [0006](0006-job-system.md)                    | Job system: transactional outbox, BullMQ queues, live events over SSE     | Accepted |
 | [0007](0007-media-processing-and-playback.md) | Media processing: sniffed containers, encrypted outputs, ranged playback  | Accepted |
+| [0008](0008-ai-gateway.md)                    | AI Gateway as a shared package: limits, fallback, consent, quotas         | Accepted |
 | [0012](0012-client-ids-and-change-feed.md)    | Client ids, idempotent writes and a sync change feed                      | Accepted |
 | [0014](0014-session-auth.md)                  | Own session auth: short JWTs + rotating refresh-token families            | Accepted |
 | [0015](0015-web-autosave-local-drafts.md)     | Web autosave: local drafts first, explicit conflict choice                | Accepted |

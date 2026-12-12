@@ -4,6 +4,7 @@ import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { cookieSecure, type ApiConfig } from './config';
 import { generateRequestId, REQUEST_ID_HEADER } from './lib/request-id';
+import { aiRoutes } from './modules/ai/ai.routes';
 import { authRoutes } from './modules/auth/auth.routes';
 import { AuthService } from './modules/auth/auth.service';
 import { devicesRoutes } from './modules/devices/devices.routes';
@@ -92,6 +93,7 @@ export async function buildApp({
         cookieSecure: cookieSecure(config),
       });
       await v1.register(meRoutes, { db });
+      await v1.register(aiRoutes, { gateway: services.gateway });
       await v1.register(devicesRoutes, { db, auth });
       const content = { db, keyService: services.keyService };
       await v1.register(diariesRoutes, content);

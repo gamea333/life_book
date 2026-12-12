@@ -13,6 +13,7 @@ import type { EntryStatus } from '@lifebook/shared';
 import { eq } from 'drizzle-orm';
 import { Redis } from 'ioredis';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { DeferredError } from '@lifebook/ai-gateway';
 import { PermanentJobError } from './job-errors';
 import { EntryJobProcessor, type EntryJobContext, type ProcessorDeps } from './job-processor';
 import { startQueueWorkers, type QueueWorkers } from './queue-workers';
@@ -208,5 +209,33 @@ describe('entry job processor', () => {
       .poll(async () => (await queues.queue('media').getJob(id))?.getState(), { timeout: 10_000 })
       .toBe('failed');
     expect((await queues.queue('media').getJob(id))?.attemptsMade).toBe(1);
+  });
+});
+
+describe('deferred AI work', () => {
+  it('reschedules a deferred job without spending an attempt or failing the entry', async () => {
+    const entry = await insertTestEntry(owner.db, { status: 'UPLOADED' });
+    const startedAt: number[] = [];
+    run(
+      new TestMediaProcessor((ctx) => {
+        startedAt.push(Date.now());
+        if (startedAt.length === 1) {
+          return Promise.reject(new DeferredError(new Date(Date.now() + 800), 'budget spent'));
+        }
+        return ctx.asUser(async (tx) => {
+          await transitionEntry(tx, ctx.entryId, 'PROCESSING_MEDIA');
+          await transitionEntry(tx, ctx.entryId, 'TRANSCRIBING');
+        });
+      }),
+    );
+    await enqueue(entry, 'deferred');
+
+    await expect
+      .poll(() => entryRow(entry.entryId), { timeout: 15_000 })
+      .toMatchObject({ status: 'TRANSCRIBING' });
+
+    const [first = 0, second = 0] = startedAt;
+    expect(second - first).toBeGreaterThanOrEqual(700);
+    expect(await logStatuses(entry.entryId)).toEqual(['1:deferred:AI_DEFERRED', '1:completed:-']);
   });
 });

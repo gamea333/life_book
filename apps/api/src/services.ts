@@ -1,3 +1,4 @@
+import { createGateway, type AiGateway } from '@lifebook/ai-gateway';
 import { KeyService, type Keyring } from '@lifebook/crypto';
 import { createDatabase, createUserKeyLoader, type DatabaseConnection } from '@lifebook/db';
 import type { Logger } from '@lifebook/observability';
@@ -18,6 +19,8 @@ export interface AppServices {
   /** Live events from Redis pub/sub to SSE streams. */
   eventHub: EventHub;
   keyService: KeyService;
+  /** AI Gateway for Ask and quota reads; the API never calls a provider directly. */
+  gateway: AiGateway;
   accessTokens: AccessTokens;
   playbackTokens: PlaybackTokens;
   mailer: Mailer;
@@ -46,6 +49,8 @@ export function createServices(
   const objectStore = new ObjectStore(config);
   const eventHub = new EventHub(redis, logger);
 
+  const gateway = createGateway({ redis, db: database.db, env: config, ...(logger && { logger }) });
+
   const smtp = mailer ? undefined : createSmtpMailer(config.SMTP_URL, config.EMAIL_FROM);
 
   return {
@@ -54,6 +59,7 @@ export function createServices(
     objectStore,
     eventHub,
     keyService: new KeyService({ keyring, loadUserKey: createUserKeyLoader(database.db) }),
+    gateway,
     accessTokens: new AccessTokens(readJwtPrivateKeyPem(config), config.ACCESS_TOKEN_TTL_SECONDS),
     playbackTokens: new PlaybackTokens(readJwtPrivateKeyPem(config)),
     mailer: mailer ?? (smtp as Mailer),
