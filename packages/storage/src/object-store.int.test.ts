@@ -1,3 +1,5 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { Readable } from 'node:stream';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { setUpBucket } from './bucket-setup';
 import { ObjectStore } from './object-store';
@@ -81,6 +83,30 @@ describe('ObjectStore', () => {
     await new Promise((resolve) => setTimeout(resolve, 2100));
     expect((await putPart(url, new Uint8Array(10))).status).toBe(403);
     await store.abortMultipartUpload(key, uploadId);
+  });
+
+  it('stores a stream, reads it back whole and by range', async () => {
+    const key = 'media/user-1/entry-1/stream-test';
+    const bytes = randomBytes(9 * MiB + 77);
+    await store.putStream(
+      key,
+      Readable.from([bytes.subarray(0, 4 * MiB), bytes.subarray(4 * MiB)]),
+      'application/octet-stream',
+    );
+
+    expect(await store.objectSize(key)).toBe(bytes.length);
+    const object = await store.getObject(key);
+    expect(object?.sizeBytes).toBe(bytes.length);
+    const hash = createHash('sha256');
+    for await (const chunk of object?.body ?? []) hash.update(chunk as Buffer);
+    expect(hash.digest('hex')).toBe(createHash('sha256').update(bytes).digest('hex'));
+
+    expect(await store.getObjectRange(key, 0, 28)).toEqual(bytes.subarray(0, 29));
+    expect(await store.getObjectRange(key, 5 * MiB, 5 * MiB + 99)).toEqual(
+      bytes.subarray(5 * MiB, 5 * MiB + 100),
+    );
+    expect(await store.getObjectRange('media/nothing', 0, 9)).toBeNull();
+    expect(await store.getObject('media/nothing')).toBeNull();
   });
 
   it('answers readiness checks', async () => {

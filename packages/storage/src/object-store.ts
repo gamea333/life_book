@@ -3,6 +3,7 @@ import {
   CompleteMultipartUploadCommand,
   CreateMultipartUploadCommand,
   DeleteObjectCommand,
+  GetObjectCommand,
   HeadBucketCommand,
   HeadObjectCommand,
   ListPartsCommand,
@@ -10,7 +11,9 @@ import {
   S3ServiceException,
   UploadPartCommand,
 } from '@aws-sdk/client-s3';
+import { Upload } from '@aws-sdk/lib-storage';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import type { Readable } from 'node:stream';
 import type { StorageConfig } from './storage-config';
 
 export interface UploadedPart {
@@ -146,6 +149,48 @@ export class ObjectStore {
       if (isS3Error(error, 'NotFound', 'NoSuchKey', '404')) return null;
       throw error;
     }
+  }
+
+  /** An object's bytes as a stream, with its size; null if it does not exist. */
+  async getObject(key: string): Promise<{ body: Readable; sizeBytes: number } | null> {
+    try {
+      const { Body, ContentLength } = await this.client.send(
+        new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+      );
+      if (!Body) throw new Error('Storage returned an empty body');
+      return { body: Body as Readable, sizeBytes: ContentLength ?? 0 };
+    } catch (error) {
+      if (isS3Error(error, 'NoSuchKey', 'NotFound', '404')) return null;
+      throw error;
+    }
+  }
+
+  /** Bytes `start` to `end` (inclusive) of an object; null if it does not exist. */
+  async getObjectRange(key: string, start: number, end: number): Promise<Buffer | null> {
+    try {
+      const { Body } = await this.client.send(
+        new GetObjectCommand({ Bucket: this.bucket, Key: key, Range: `bytes=${start}-${end}` }),
+      );
+      if (!Body) throw new Error('Storage returned an empty body');
+      return Buffer.from(await Body.transformToByteArray());
+    } catch (error) {
+      if (isS3Error(error, 'NoSuchKey', 'NotFound', '404')) return null;
+      throw error;
+    }
+  }
+
+  /**
+   * Stores a stream of any length with a multipart upload that holds at most two 8 MB parts in
+   * memory. A failed upload leaves no object behind.
+   */
+  async putStream(key: string, body: Readable, contentType: string): Promise<void> {
+    await new Upload({
+      client: this.client,
+      params: { Bucket: this.bucket, Key: key, Body: body, ContentType: contentType },
+      partSize: 8 * 1024 * 1024,
+      queueSize: 2,
+      leavePartsOnError: false,
+    }).done();
   }
 
   /** Idempotent. */

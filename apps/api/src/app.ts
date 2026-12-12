@@ -11,6 +11,7 @@ import { diariesRoutes } from './modules/diaries/diaries.routes';
 import { entriesRoutes } from './modules/entries/entries.routes';
 import { eventsRoutes } from './modules/events/events.routes';
 import { healthRoutes } from './modules/health/health.routes';
+import { mediaRoutes } from './modules/media/media.routes';
 import type { ReadinessCheck } from './modules/health/readiness';
 import { meRoutes } from './modules/me/me.routes';
 import { pagesRoutes } from './modules/pages/pages.routes';
@@ -104,6 +105,12 @@ export async function buildApp({
           quotaBytes: config.USER_STORAGE_QUOTA_MB * 1024 * 1024,
         },
         initLimit: rateLimits.uploadInit,
+      });
+      await v1.register(mediaRoutes, {
+        db,
+        store: services.objectStore,
+        keyService: services.keyService,
+        tokens: services.playbackTokens,
       });
       await v1.register(eventsRoutes, {
         db,

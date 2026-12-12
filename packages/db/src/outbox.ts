@@ -12,6 +12,8 @@ export type OutboxEvent =
   | { type: 'diary.deleted'; diaryId: string; userId: string }
   /** A voice or video file finished uploading to the inbox and awaits processing. */
   | { type: 'media.uploaded'; entryId: string; userId: string; uploadId: string }
+  /** Media processing finished; the entry's speech needs transcribing. `assetId` is the new audio. */
+  | { type: 'media.processed'; entryId: string; userId: string; assetId: string }
   /** Written by transitionEntry for every status change. */
   | {
       type: 'entry.status_changed';

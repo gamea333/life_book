@@ -1,4 +1,5 @@
-import { createDatabase } from '@lifebook/db';
+import { KeyService, loadKeyringFromEnv } from '@lifebook/crypto';
+import { createDatabase, createUserKeyLoader } from '@lifebook/db';
 import { JobQueues, RedisLiveEventPublisher } from '@lifebook/jobs';
 import { createLogger, startTelemetry } from '@lifebook/observability';
 import { ConfigError } from '@lifebook/shared';
@@ -6,6 +7,7 @@ import { ObjectStore } from '@lifebook/storage';
 import { Redis } from 'ioredis';
 import { loadWorkerConfig } from './config';
 import { ExpireUploadsProcessor } from './jobs/expire-uploads';
+import { ProcessMediaProcessor } from './jobs/process-media/process-media';
 import { PurgeDeletedProcessor } from './jobs/purge-deleted';
 import { ReapStuckProcessor } from './jobs/reap-stuck';
 import { startBullBoard } from './runtime/bull-board';
@@ -15,6 +17,7 @@ import { upsertSchedules } from './runtime/schedules';
 
 async function main() {
   const config = loadWorkerConfig();
+  const keyring = loadKeyringFromEnv();
   const stopTelemetry = startTelemetry({
     serviceName: 'lifebook-worker',
     endpoint: config.OTEL_EXPORTER_OTLP_ENDPOINT,
@@ -47,6 +50,7 @@ async function main() {
   });
 
   const store = new ObjectStore(config);
+  const keyService = new KeyService({ keyring, loadUserKey: createUserKeyLoader(database.db) });
   const queues = new JobQueues(producerRedis);
   const deps = { db: database.db, logger };
 
@@ -62,6 +66,11 @@ async function main() {
   const workers = startQueueWorkers(
     workerRedis,
     [
+      new ProcessMediaProcessor(deps, {
+        store,
+        keys: keyService,
+        tools: { ffmpeg: config.FFMPEG_PATH, ffprobe: config.FFPROBE_PATH },
+      }),
       new PurgeDeletedProcessor(deps),
       new ExpireUploadsProcessor(deps, store),
       new ReapStuckProcessor(deps, queues),

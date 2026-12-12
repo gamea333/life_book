@@ -20,6 +20,13 @@ describe('event routing', () => {
     expect(jobsForEvent({ type: 'media.uploaded', entryId, userId, uploadId })).toEqual(jobs);
   });
 
+  it('starts transcription once per processed audio', () => {
+    const assetId = randomUUID();
+    expect(jobsForEvent({ type: 'media.processed', entryId, userId, assetId })).toEqual([
+      { name: 'transcribe', id: `transcribe.${entryId}.${assetId}`, data: { entryId, userId } },
+    ]);
+  });
+
   it('turns status changes into live events without jobs', () => {
     const event = {
       type: 'entry.status_changed',

@@ -18,6 +18,14 @@ export function jobsForEvent(event: OutboxEvent): JobRequest[] {
           data: { entryId: event.entryId, userId: event.userId },
         },
       ];
+    case 'media.processed':
+      return [
+        {
+          name: 'transcribe',
+          id: jobId('transcribe', event.entryId, event.assetId),
+          data: { entryId: event.entryId, userId: event.userId },
+        },
+      ];
     // Analysis of text edits (debounced) arrives with entry analysis (phase 1.10). Deleted
     // diaries and entries are removed by the purge_deleted schedule.
     case 'entry.text_changed':

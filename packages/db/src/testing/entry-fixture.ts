@@ -12,12 +12,17 @@ export interface TestEntry {
 }
 
 /**
- * Inserts a user, a diary and one voice entry in `status`. Needs a connection that bypasses RLS
+ * Inserts a user, a diary and one voice or video entry in `status`. Needs a connection that bypasses RLS
  * (the owner); pass `userId` to add the entry to an existing user.
  */
 export async function insertTestEntry(
   db: Database,
-  { status = 'UPLOADED', userId }: { status?: EntryStatus; userId?: string } = {},
+  {
+    status = 'UPLOADED',
+    userId,
+    type = 'audio',
+    aiEnabled = true,
+  }: { status?: EntryStatus; userId?: string; type?: 'audio' | 'video'; aiEnabled?: boolean } = {},
 ): Promise<TestEntry> {
   let ownerId = userId;
   if (!ownerId) {
@@ -30,7 +35,7 @@ export async function insertTestEntry(
   if (!ownerId) throw new Error('could not create test user');
   const [diary] = await db
     .insert(diaries)
-    .values({ userId: ownerId, nameEnc: CIPHERTEXT, keyVersion: 1 })
+    .values({ userId: ownerId, nameEnc: CIPHERTEXT, keyVersion: 1, aiEnabled })
     .returning({ id: diaries.id });
   if (!diary) throw new Error('could not create test diary');
   const [entry] = await db
@@ -38,7 +43,7 @@ export async function insertTestEntry(
     .values({
       userId: ownerId,
       diaryId: diary.id,
-      type: 'audio',
+      type,
       status,
       entryDate: '2026-12-01',
       recordedAt: new Date(),

@@ -6,6 +6,7 @@ import { Redis } from 'ioredis';
 import { readJwtPrivateKeyPem, type ApiConfig } from './config';
 import { createSmtpMailer, type Mailer } from './lib/mailer';
 import { EventHub } from './modules/events/event-hub';
+import { PlaybackTokens } from './modules/media/playback-tokens';
 import type { ReadinessCheck } from './modules/health/readiness';
 import { AccessTokens } from './modules/auth/access-tokens';
 
@@ -18,6 +19,7 @@ export interface AppServices {
   eventHub: EventHub;
   keyService: KeyService;
   accessTokens: AccessTokens;
+  playbackTokens: PlaybackTokens;
   mailer: Mailer;
   readinessChecks: ReadinessCheck[];
   close: () => Promise<void>;
@@ -53,6 +55,7 @@ export function createServices(
     eventHub,
     keyService: new KeyService({ keyring, loadUserKey: createUserKeyLoader(database.db) }),
     accessTokens: new AccessTokens(readJwtPrivateKeyPem(config), config.ACCESS_TOKEN_TTL_SECONDS),
+    playbackTokens: new PlaybackTokens(readJwtPrivateKeyPem(config)),
     mailer: mailer ?? (smtp as Mailer),
     readinessChecks: [
       {

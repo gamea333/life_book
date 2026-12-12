@@ -28,6 +28,10 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # The media tests make real recordings and run them through ffmpeg and ffprobe.
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
       - name: Lint
         run: pnpm lint
 
@@ -39,3 +43,9 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      # The built worker must start: it reaches configuration checks and rejects an empty environment.
+      - name: Smoke test the worker bundle
+        run: |
+          if env -i PATH="$PATH" node apps/worker/dist/main.js 2> worker-smoke.txt; then exit 1; fi
+          grep -q "Invalid environment configuration" worker-smoke.txt

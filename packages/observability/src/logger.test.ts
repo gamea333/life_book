@@ -1,6 +1,6 @@
 import { Writable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
-import { createLogger } from './logger';
+import { createLogger, redactUrl, serializeRequest } from './logger';
 
 function capture() {
   const lines: string[] = [];
@@ -38,5 +38,32 @@ describe('createLogger', () => {
     ]) {
       expect(output).not.toContain(secret);
     }
+  });
+});
+
+describe('request logging', () => {
+  it('keeps playback tokens out of logged URLs', () => {
+    expect(redactUrl('/v1/media/abc/stream?t=eyJhbGciOi.secret.sig')).toBe(
+      '/v1/media/abc/stream?t=[REDACTED]',
+    );
+    expect(redactUrl('/v1/x?page=2&token=abc&sort=asc')).toBe(
+      '/v1/x?page=2&token=[REDACTED]&sort=asc',
+    );
+    expect(redactUrl('/v1/diaries?limit=5')).toBe('/v1/diaries?limit=5');
+  });
+
+  it('logs the request without its credentials', () => {
+    const { lines, stream } = capture();
+    const logger = createLogger({ service: 'test', level: 'info' }, stream);
+    logger.info(
+      { req: { method: 'GET', url: '/v1/media/a/stream?t=SECRET', ip: '10.0.0.1' } },
+      'incoming request',
+    );
+    expect(lines.join('')).not.toContain('SECRET');
+    expect(serializeRequest({ method: 'GET', url: '/x?t=1', ip: '1.2.3.4' })).toMatchObject({
+      method: 'GET',
+      url: '/x?t=[REDACTED]',
+      remoteAddress: '1.2.3.4',
+    });
   });
 });

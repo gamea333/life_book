@@ -1,0 +1,11 @@
+**/node_modules
+**/dist
+**/.turbo
+**/.next
+.git
+.env
+.env.*
+!.env.example
+docs
+apps/web
+apps/mobile
