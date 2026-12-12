@@ -24,7 +24,8 @@ describe('locked diaries (client-side E2E)', () => {
     expect(Buffer.from(a).equals(Buffer.from(b))).toBe(true);
     expect(Buffer.from(a).equals(Buffer.from(wrong))).toBe(false);
     expect(Buffer.from(a).equals(Buffer.from(otherSalt))).toBe(false);
-  });
+    // Four Argon2 derivations: about 5 s on a loaded CI runner, over the 5 s default.
+  }, 30_000);
 
   it('round-trips content and rejects the wrong passphrase, context or tampering', async () => {
     const params = await createLockParams();
