@@ -12,7 +12,7 @@ A privacy-first, AI-assisted personal life diary. Keep multiple independent diar
 
 ## Local development
 
-Requirements: Node 26, pnpm, Docker.
+Requirements: Node 26, pnpm, Docker, and ffmpeg with ffprobe (`brew install ffmpeg`; the worker image and CI install their own).
 
 ```bash
 pnpm install
