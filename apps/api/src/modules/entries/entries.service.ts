@@ -330,20 +330,3 @@ export async function ensureMediaEntry(
   await recordSyncChange(tx, userId, 'entry', input.id, 'upsert');
   return created;
 }
-
-/**
- * Moves a media entry through its pipeline states (docs/SPEC.md Section 13.1). Status is
- * server-owned, so the user-edit version is not bumped; sync clients see the change in the feed.
- */
-export async function setEntryStatus(
-  tx: Transaction,
-  row: Pick<EntryRow, 'id' | 'userId'>,
-  status: EntryRow['status'],
-  failureCode: string | null = null,
-): Promise<void> {
-  await tx
-    .update(entries)
-    .set({ status, failureCode, failureDetail: null })
-    .where(eq(entries.id, row.id));
-  await recordSyncChange(tx, row.userId, 'entry', row.id, 'upsert');
-}

@@ -1,0 +1,30 @@
+{
+  "name": "@lifebook/jobs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@lifebook/db": "workspace:*",
+    "@lifebook/shared": "workspace:*",
+    "@opentelemetry/api": "^1.10.0",
+    "bullmq": "^6.7.13",
+    "drizzle-orm": "^0.45.4",
+    "ioredis": "^6.1.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@lifebook/config": "workspace:*",
+    "@types/node": "^26.6.11",
+    "testcontainers": "^12.2.2",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

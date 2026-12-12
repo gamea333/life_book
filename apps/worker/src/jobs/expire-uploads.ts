@@ -1,12 +1,13 @@
 import {
-  recordSyncChange,
   schema,
+  transitionEntry,
   usersWithExpiredUploads,
   withUser,
   type Database,
 } from '@lifebook/db';
 import type { ObjectStore } from '@lifebook/storage';
 import { and, eq, lt } from 'drizzle-orm';
+import { SystemJobProcessor, type ProcessorDeps } from '../runtime/job-processor';
 
 const { entries, uploads } = schema;
 
@@ -49,14 +50,30 @@ export async function expireUploads(
           await store.abortMultipartUpload(upload.storageKey, upload.s3UploadId);
           await tx.update(uploads).set({ status: 'expired' }).where(eq(uploads.id, upload.id));
           const [entry] = await tx
-            .update(entries)
-            .set({ status: 'FAILED', failureCode: 'UPLOAD_EXPIRED' })
-            .where(and(eq(entries.id, upload.entryId), eq(entries.status, 'UPLOADING')))
-            .returning({ id: entries.id });
-          if (entry) await recordSyncChange(tx, userId, 'entry', entry.id, 'upsert');
+            .select({ status: entries.status })
+            .from(entries)
+            .where(eq(entries.id, upload.entryId));
+          if (entry?.status === 'UPLOADING') {
+            await transitionEntry(tx, upload.entryId, 'FAILED', { failureCode: 'UPLOAD_EXPIRED' });
+          }
         }
         return expired.length;
       });
     }
+  }
+}
+
+export class ExpireUploadsProcessor extends SystemJobProcessor {
+  readonly name = 'expire_uploads';
+
+  constructor(
+    deps: ProcessorDeps,
+    private readonly store: ObjectStore,
+  ) {
+    super(deps);
+  }
+
+  protected async sweep() {
+    return { ...(await expireUploads(this.deps.db, this.store)) };
   }
 }

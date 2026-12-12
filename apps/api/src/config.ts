@@ -28,6 +28,8 @@ export const apiEnvSchema = baseEnvSchema
     /** S3 multipart parts must be at least 5 MB (except the last). */
     UPLOAD_PART_SIZE_MB: z.coerce.number().int().min(5).max(64).default(8),
     USER_STORAGE_QUOTA_MB: z.coerce.number().int().positive().default(500),
+    /** Keep-alive comment interval on `GET /events`; each one re-checks the session. */
+    EVENTS_HEARTBEAT_SECONDS: z.coerce.number().positive().max(300).default(25),
   })
   .refine((env) => env.JWT_PRIVATE_KEY_PATH ?? env.JWT_PRIVATE_KEY, {
     error: 'Set JWT_PRIVATE_KEY_PATH (production) or JWT_PRIVATE_KEY (development)',

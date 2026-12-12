@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { appendOutboxEvent, schema, type Transaction } from '@lifebook/db';
+import { appendOutboxEvent, schema, transitionEntry, type Transaction } from '@lifebook/db';
 import {
   AppError,
   baseMimeType,
@@ -13,11 +13,7 @@ import {
 import { storageKeys, type ObjectStore, type UploadedPart } from '@lifebook/storage';
 import { and, eq, gt, sql, sum } from 'drizzle-orm';
 import type { UserCipher } from '../../lib/user-cipher';
-import {
-  ensureMediaEntry,
-  requireEntryForUpdate,
-  setEntryStatus,
-} from '../entries/entries.service';
+import { ensureMediaEntry, requireEntryForUpdate } from '../entries/entries.service';
 
 const { entries, mediaAssets, uploads, users } = schema;
 type UploadRow = typeof uploads.$inferSelect;
@@ -226,7 +222,7 @@ export async function createUpload(
       expiresAt: new Date(now.getTime() + UPLOAD_TTL_MS),
     })
     .returning();
-  if (entry.status !== 'UPLOADING') await setEntryStatus(tx, entry, 'UPLOADING');
+  if (entry.status !== 'UPLOADING') await transitionEntry(tx, entry.id, 'UPLOADING');
   return { upload: await describe(store, row as UploadRow, now, []), created: true };
 }
 
@@ -344,7 +340,7 @@ export async function completeUpload(
     .update(users)
     .set({ storageUsedBytes: sql`${users.storageUsedBytes} + ${row.sizeBytes}` })
     .where(eq(users.id, row.userId));
-  await setEntryStatus(tx, entry, 'UPLOADED');
+  await transitionEntry(tx, entry.id, 'UPLOADED');
   await appendOutboxEvent(tx, {
     type: 'media.uploaded',
     entryId: row.entryId,
@@ -363,5 +359,5 @@ export async function abortUpload(tx: Transaction, store: ObjectStore, id: strin
   if (row.status !== 'initiated') return;
   await endUpload(tx, store, row, 'aborted');
   const [entry] = await tx.select().from(entries).where(eq(entries.id, row.entryId));
-  if (entry?.status === 'UPLOADING') await setEntryStatus(tx, entry, 'DRAFT');
+  if (entry?.status === 'UPLOADING') await transitionEntry(tx, entry.id, 'DRAFT');
 }

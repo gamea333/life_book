@@ -1,5 +1,6 @@
 export * from './config/load-config';
 export * from './content/tiptap';
+export * from './entries/entry-status';
 export * from './errors/error-codes';
 export * from './errors/problem';
 export * from './media/media-limits';
@@ -8,6 +9,7 @@ export * from './schemas/common';
 export * from './schemas/devices';
 export * from './schemas/diaries';
 export * from './schemas/entries';
+export * from './schemas/events';
 export * from './schemas/me';
 export * from './schemas/pages';
 export * from './schemas/uploads';

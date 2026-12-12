@@ -1,7 +1,17 @@
+import { createDatabase } from '@lifebook/db';
+import { JobQueues, RedisLiveEventPublisher } from '@lifebook/jobs';
 import { createLogger, startTelemetry } from '@lifebook/observability';
 import { ConfigError } from '@lifebook/shared';
+import { ObjectStore } from '@lifebook/storage';
 import { Redis } from 'ioredis';
 import { loadWorkerConfig } from './config';
+import { ExpireUploadsProcessor } from './jobs/expire-uploads';
+import { PurgeDeletedProcessor } from './jobs/purge-deleted';
+import { ReapStuckProcessor } from './jobs/reap-stuck';
+import { startBullBoard } from './runtime/bull-board';
+import { OutboxRelayLoop } from './runtime/outbox-relay-loop';
+import { startQueueWorkers } from './runtime/queue-workers';
+import { upsertSchedules } from './runtime/schedules';
 
 async function main() {
   const config = loadWorkerConfig();
@@ -15,18 +25,69 @@ async function main() {
     pretty: config.NODE_ENV === 'development',
   });
 
-  // BullMQ requires maxRetriesPerRequest: null on its connections (queues arrive in phase 1.6).
-  const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: null });
-  redis.on('ready', () => {
+  // Connects as lifebook_app: every query is subject to RLS.
+  const database = createDatabase({ url: config.DATABASE_URL });
+  database.pool.on('error', (err) => {
+    logger.error({ err }, 'postgres pool error');
+  });
+  // Producer and pub/sub commands fail fast while Redis is down, so the outbox relay retries
+  // later instead of hanging. BullMQ workers need maxRetriesPerRequest: null.
+  const producerRedis = new Redis(config.REDIS_URL, {
+    maxRetriesPerRequest: 1,
+    enableOfflineQueue: false,
+  });
+  const workerRedis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: null });
+  for (const redis of [producerRedis, workerRedis]) {
+    redis.on('error', (err) => {
+      logger.warn({ err }, 'redis connection error');
+    });
+  }
+  producerRedis.once('ready', () => {
     logger.info('connected to redis');
   });
-  redis.on('error', (err) => {
-    logger.warn({ err }, 'redis connection error');
+
+  const store = new ObjectStore(config);
+  const queues = new JobQueues(producerRedis);
+  const deps = { db: database.db, logger };
+
+  const relay = new OutboxRelayLoop(
+    database.db,
+    queues,
+    new RedisLiveEventPublisher(producerRedis),
+    logger,
+    { intervalMs: config.OUTBOX_POLL_MS },
+  );
+  relay.start();
+
+  const workers = startQueueWorkers(
+    workerRedis,
+    [
+      new PurgeDeletedProcessor(deps),
+      new ExpireUploadsProcessor(deps, store),
+      new ReapStuckProcessor(deps, queues),
+    ],
+    logger,
+  );
+  upsertSchedules(queues).catch((err: unknown) => {
+    logger.error({ err }, 'could not create job schedules');
   });
+
+  const board =
+    config.NODE_ENV === 'development'
+      ? await startBullBoard(queues, config.BULL_BOARD_PORT)
+      : undefined;
+  if (board) logger.info(`bull board at http://127.0.0.1:${String(config.BULL_BOARD_PORT)}/queues`);
 
   const shutdown = async (signal: string) => {
     logger.info({ signal }, 'shutting down');
-    await redis.quit();
+    await relay.stop();
+    await workers.close();
+    await board?.close();
+    await queues.close();
+    store.close();
+    producerRedis.disconnect();
+    workerRedis.disconnect();
+    await database.close();
     await stopTelemetry();
     process.exit(0);
   };

@@ -11,6 +11,8 @@ export interface AuthContext {
   userId: string;
   deviceId: string;
   emailVerified: boolean;
+  /** When the presented access token expires. */
+  tokenExpiresAt: Date;
 }
 
 declare module 'fastify' {
@@ -31,6 +33,30 @@ export function authOf(request: FastifyRequest): AuthContext {
   return request.auth;
 }
 
+/**
+ * The user and device behind a token, if the user is active and the device not revoked. Checked
+ * on every request, so revoking a device takes effect immediately, not when its token expires.
+ */
+export async function activeSession(
+  db: Database,
+  userId: string,
+  deviceId: string,
+): Promise<{ emailVerified: boolean } | null> {
+  const [row] = await withUser(db, userId, (tx) =>
+    tx
+      .select({
+        status: users.status,
+        emailVerifiedAt: users.emailVerifiedAt,
+        revokedAt: devices.revokedAt,
+      })
+      .from(users)
+      .innerJoin(devices, and(eq(devices.userId, users.id), eq(devices.id, deviceId)))
+      .where(eq(users.id, userId)),
+  );
+  if (!row || row.status !== 'active' || row.revokedAt) return null;
+  return { emailVerified: row.emailVerifiedAt !== null };
+}
+
 export interface AuthenticateOptions {
   db: Database;
   accessTokens: AccessTokens;
@@ -43,23 +69,15 @@ export const authenticatePlugin = fp(
     app.decorate('authenticate', async (request: FastifyRequest) => {
       const header = request.headers.authorization;
       if (!header?.startsWith('Bearer ')) throw new AppError('AUTH_REQUIRED');
-      const { userId, deviceId } = await accessTokens.verify(header.slice('Bearer '.length));
-
-      // Revoking a device takes effect immediately, not when its access token expires.
-      const [row] = await withUser(db, userId, (tx) =>
-        tx
-          .select({
-            status: users.status,
-            emailVerifiedAt: users.emailVerifiedAt,
-            revokedAt: devices.revokedAt,
-          })
-          .from(users)
-          .innerJoin(devices, and(eq(devices.userId, users.id), eq(devices.id, deviceId)))
-          .where(eq(users.id, userId)),
-      );
-      if (!row || row.status !== 'active' || row.revokedAt) throw new AppError('AUTH_REQUIRED');
-
-      request.auth = { userId, deviceId, emailVerified: row.emailVerifiedAt !== null };
+      const token = await accessTokens.verify(header.slice('Bearer '.length));
+      const session = await activeSession(db, token.userId, token.deviceId);
+      if (!session) throw new AppError('AUTH_REQUIRED');
+      request.auth = {
+        userId: token.userId,
+        deviceId: token.deviceId,
+        emailVerified: session.emailVerified,
+        tokenExpiresAt: token.expiresAt,
+      };
     });
 
     app.decorate('requireVerifiedEmail', async (request: FastifyRequest) => {

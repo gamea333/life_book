@@ -5,6 +5,7 @@ import { ObjectStore } from '@lifebook/storage';
 import { Redis } from 'ioredis';
 import { readJwtPrivateKeyPem, type ApiConfig } from './config';
 import { createSmtpMailer, type Mailer } from './lib/mailer';
+import { EventHub } from './modules/events/event-hub';
 import type { ReadinessCheck } from './modules/health/readiness';
 import { AccessTokens } from './modules/auth/access-tokens';
 
@@ -13,6 +14,8 @@ export interface AppServices {
   database: DatabaseConnection;
   redis: Redis;
   objectStore: ObjectStore;
+  /** Live events from Redis pub/sub to SSE streams. */
+  eventHub: EventHub;
   keyService: KeyService;
   accessTokens: AccessTokens;
   mailer: Mailer;
@@ -39,6 +42,7 @@ export function createServices(
   redis.on('error', (err) => logger?.warn({ err }, 'redis connection error'));
 
   const objectStore = new ObjectStore(config);
+  const eventHub = new EventHub(redis, logger);
 
   const smtp = mailer ? undefined : createSmtpMailer(config.SMTP_URL, config.EMAIL_FROM);
 
@@ -46,6 +50,7 @@ export function createServices(
     database,
     redis,
     objectStore,
+    eventHub,
     keyService: new KeyService({ keyring, loadUserKey: createUserKeyLoader(database.db) }),
     accessTokens: new AccessTokens(readJwtPrivateKeyPem(config), config.ACCESS_TOKEN_TTL_SECONDS),
     mailer: mailer ?? (smtp as Mailer),
@@ -70,6 +75,7 @@ export function createServices(
     close: async () => {
       smtp?.close();
       objectStore.close();
+      await eventHub.close();
       redis.disconnect();
       await database.close();
     },

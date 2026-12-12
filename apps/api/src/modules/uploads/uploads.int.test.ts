@@ -119,8 +119,22 @@ describe('uploads', () => {
     });
     const [user] = await owner.db.select().from(users).where(eq(users.id, userId));
     expect(user?.storageUsedBytes).toBe(body.sizeBytes);
-    const events = await owner.db.select().from(outbox).where(eq(outbox.aggregateId, body.entryId));
+    const events = await owner.db
+      .select()
+      .from(outbox)
+      .where(eq(outbox.aggregateId, body.entryId))
+      .orderBy(outbox.id);
     expect(events.map((e) => [e.eventType, e.payload])).toEqual([
+      [
+        'entry.status_changed',
+        {
+          entryId: body.entryId,
+          userId,
+          diaryId: diary.id,
+          status: 'UPLOADED',
+          failureCode: null,
+        },
+      ],
       ['media.uploaded', { entryId: body.entryId, userId, uploadId: upload.id }],
     ]);
 

@@ -19,6 +19,7 @@
     "@fastify/rate-limit": "^11.3.0",
     "@fastify/swagger": "^9.9.0",
     "@lifebook/crypto": "workspace:*",
+    "@lifebook/jobs": "workspace:*",
     "@lifebook/observability": "workspace:*",
     "@lifebook/shared": "workspace:*",
     "@node-rs/argon2": "^2.2.2",

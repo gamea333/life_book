@@ -1,17 +1,32 @@
+import type { EntryStatus } from '@lifebook/shared';
 import type { Transaction } from './client';
 import { outbox } from './schema';
 
-/** Domain events relayed to background jobs (docs/SPEC.md Section 13). */
+/**
+ * Domain events (docs/SPEC.md Section 13). The outbox relay turns them into background jobs and
+ * live events for the user's clients. Payloads carry ids and statuses only, never content.
+ */
 export type OutboxEvent =
   | { type: 'entry.text_changed'; entryId: string; userId: string }
   | { type: 'entry.deleted'; entryId: string; userId: string }
   | { type: 'diary.deleted'; diaryId: string; userId: string }
   /** A voice or video file finished uploading to the inbox and awaits processing. */
-  | { type: 'media.uploaded'; entryId: string; userId: string; uploadId: string };
+  | { type: 'media.uploaded'; entryId: string; userId: string; uploadId: string }
+  /** Written by transitionEntry for every status change. */
+  | {
+      type: 'entry.status_changed';
+      entryId: string;
+      userId: string;
+      diaryId: string;
+      status: EntryStatus;
+      failureCode: string | null;
+    };
+
+export type OutboxEventType = OutboxEvent['type'];
 
 /**
  * Transactional outbox: written in the same transaction as the change, so an event exists if and
- * only if the change committed. Payloads carry ids only, never content.
+ * only if the change committed.
  */
 export async function appendOutboxEvent(tx: Transaction, event: OutboxEvent): Promise<void> {
   const [aggregateType, aggregateId] =

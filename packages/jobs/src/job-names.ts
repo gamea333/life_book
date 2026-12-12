@@ -1,0 +1,48 @@
+import { z } from 'zod';
+import type { QueueName } from './queues';
+
+/** Which queue each job runs on (docs/SPEC.md Section 13.2). */
+export const JOB_QUEUES = {
+  process_media: 'media',
+  transcribe: 'stt',
+  analyze_entry: 'ai',
+  embed_entry: 'embed',
+  purge_deleted: 'maintenance',
+  expire_uploads: 'maintenance',
+  reap_stuck: 'maintenance',
+} as const satisfies Record<string, QueueName>;
+
+export type JobName = keyof typeof JOB_QUEUES;
+
+/** Jobs that work on one entry of one user. */
+export const ENTRY_JOBS = ['process_media', 'transcribe', 'analyze_entry', 'embed_entry'] as const;
+export type EntryJobName = (typeof ENTRY_JOBS)[number];
+
+/** Jobs that sweep across users on a schedule. */
+export type SystemJobName = Exclude<JobName, EntryJobName>;
+
+/** W3C trace context carried from the code that caused the job (not content). */
+const traceSchema = { traceparent: z.string().max(128).optional() };
+
+/** Job payloads carry ids only (docs/SPEC.md Section 13.3). */
+export const entryJobDataSchema = z.object({
+  entryId: z.uuid(),
+  userId: z.uuid(),
+  ...traceSchema,
+});
+export type EntryJobData = z.infer<typeof entryJobDataSchema>;
+
+export const systemJobDataSchema = z.object(traceSchema);
+export type SystemJobData = z.infer<typeof systemJobDataSchema>;
+
+export function isEntryJob(name: JobName): name is EntryJobName {
+  return (ENTRY_JOBS as readonly string[]).includes(name);
+}
+
+/**
+ * A deterministic job id: adding a job whose id already exists in the queue is a no-op, so an
+ * event relayed twice enqueues once. BullMQ forbids ':' in custom ids.
+ */
+export function jobId(name: JobName, ...parts: (string | number)[]): string {
+  return [name, ...parts].join('.');
+}

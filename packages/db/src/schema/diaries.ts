@@ -91,7 +91,16 @@ export const entries = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index().on(t.userId, t.diaryId, t.entryDate), index().on(t.userId, t.updatedAt)],
+  (t) => [
+    index().on(t.userId, t.diaryId, t.entryDate),
+    index().on(t.userId, t.updatedAt),
+    // The stuck-entry reaper scans entries in a background step by age.
+    index('entries_processing_idx')
+      .on(t.updatedAt)
+      .where(
+        sql`${t.status} IN ('UPLOADED', 'PROCESSING_MEDIA', 'TRANSCRIBING', 'ANALYZING', 'EMBEDDING')`,
+      ),
+  ],
 );
 
 export const mediaAssets = pgTable(

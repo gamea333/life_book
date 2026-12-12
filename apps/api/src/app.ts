@@ -9,6 +9,7 @@ import { AuthService } from './modules/auth/auth.service';
 import { devicesRoutes } from './modules/devices/devices.routes';
 import { diariesRoutes } from './modules/diaries/diaries.routes';
 import { entriesRoutes } from './modules/entries/entries.routes';
+import { eventsRoutes } from './modules/events/events.routes';
 import { healthRoutes } from './modules/health/health.routes';
 import type { ReadinessCheck } from './modules/health/readiness';
 import { meRoutes } from './modules/me/me.routes';
@@ -103,6 +104,11 @@ export async function buildApp({
           quotaBytes: config.USER_STORAGE_QUOTA_MB * 1024 * 1024,
         },
         initLimit: rateLimits.uploadInit,
+      });
+      await v1.register(eventsRoutes, {
+        db,
+        hub: services.eventHub,
+        heartbeatMs: config.EVENTS_HEARTBEAT_SECONDS * 1000,
       });
     },
     { prefix: '/v1' },

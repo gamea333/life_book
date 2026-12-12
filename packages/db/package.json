@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@lifebook/crypto": "workspace:*",
+    "@lifebook/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.23.1"
   },
