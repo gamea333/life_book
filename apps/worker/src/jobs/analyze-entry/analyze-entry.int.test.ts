@@ -345,10 +345,11 @@ describe('analyze_entry', () => {
     await analyse(user.userId, entryId);
     await settled(entryId);
     expect(gateway.control('gemini_lite').calls).toBeGreaterThanOrEqual(2);
-    expect(await statusOf(entryId)).toMatchObject({
-      status: 'FAILED',
-      failureCode: 'AI_OUTPUT_INVALID',
-    });
+    // The attempt is logged just before the entry is marked failed.
+    await expect
+      .poll(async () => (await statusOf(entryId))?.status, { timeout: 10_000 })
+      .toBe('FAILED');
+    expect(await statusOf(entryId)).toMatchObject({ failureCode: 'AI_OUTPUT_INVALID' });
     expect(await insightOf(entryId)).toBeUndefined();
   });
 

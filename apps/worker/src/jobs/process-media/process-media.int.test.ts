@@ -317,7 +317,8 @@ describe('process_media', () => {
       const entry = await finished(sent.entryId);
       expect(entry).toMatchObject({ status: 'FAILED', failureCode: 'MEDIA_INVALID' });
 
-      expect(await store.objectSize(sent.storageKey)).toBeNull();
+      // The file is discarded just after the entry is marked failed.
+      await expect.poll(() => store.objectSize(sent.storageKey)).toBeNull();
       expect(await assetsOf(sent.entryId)).toEqual([]);
       const [user] = await owner.db.select().from(users).where(eq(users.id, sent.userId));
       expect(user?.storageUsedBytes).toBe(0);
@@ -336,7 +337,7 @@ describe('process_media', () => {
       status: 'FAILED',
       failureCode: 'MEDIA_TOO_LONG',
     });
-    expect(await store.objectSize(sent.storageKey)).toBeNull();
+    await expect.poll(() => store.objectSize(sent.storageKey)).toBeNull();
     await workDirIsEmpty();
   });
 
