@@ -21,9 +21,19 @@ import {
 /** Per-queue changes to the retry policy (tests use short backoffs). */
 export type QueueOverrides = Partial<Record<QueueName, Partial<QueueDefinition>>>;
 
+/**
+ * Debounce: while a job with this `key` is still delayed, adding another pushes it back to
+ * `delayMs` from now instead of queueing a second one. If it is already running, one follow-up
+ * job is kept (with the latest data) and runs after it.
+ */
+export interface Debounce {
+  key: string;
+  delayMs: number;
+}
+
 export type JobRequest =
-  | { name: EntryJobName; id: string; data: EntryJobData; delayMs?: number }
-  | { name: SystemJobName; id: string; data: SystemJobData; delayMs?: number };
+  | { name: EntryJobName; id: string; data: EntryJobData; delayMs?: number; debounce?: Debounce }
+  | { name: SystemJobName; id: string; data: SystemJobData; delayMs?: number; debounce?: never };
 
 /** Adds the current trace context to job data so the worker continues the same trace. */
 export function withTraceContext<T extends { traceparent?: string | undefined }>(data: T): T {
@@ -73,6 +83,10 @@ export class JobQueues {
     await this.queueFor(job.name).add(job.name, withTraceContext(job.data), {
       jobId: job.id,
       ...(job.delayMs !== undefined && { delay: job.delayMs }),
+      ...(job.debounce && {
+        delay: job.debounce.delayMs,
+        deduplication: { id: job.debounce.key, reschedule: true, keepLastIfActive: true },
+      }),
     });
   }
 

@@ -12,7 +12,8 @@ export interface PromptDefinition<I, O> {
   system: string;
   render: (input: I) => string;
   output: z.ZodType<O>;
-  maxOutputTokens: number;
+  /** A fixed cap, or one that grows with the input (e.g. per entry in a batch). */
+  maxOutputTokens: number | ((input: I) => number);
   /** A valid canned answer for fake providers (dev and tests). */
   fixture: (input: I) => O;
 }

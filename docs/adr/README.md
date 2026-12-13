@@ -13,6 +13,7 @@ One file per decision: `NNNN-short-title.md`, using the template below. ADRs are
 | [0007](0007-media-processing-and-playback.md)   | Media processing: sniffed containers, encrypted outputs, ranged playback  | Accepted |
 | [0008](0008-ai-gateway.md)                      | AI Gateway as a shared package: limits, fallback, consent, quotas         | Accepted |
 | [0009](0009-chunked-resumable-transcription.md) | Chunked, resumable transcription with silence detection                   | Accepted |
+| [0010](0010-token-frugal-entry-analysis.md)     | Token-frugal entry analysis: debounce, batching, map-reduce               | Accepted |
 | [0012](0012-client-ids-and-change-feed.md)      | Client ids, idempotent writes and a sync change feed                      | Accepted |
 | [0014](0014-session-auth.md)                    | Own session auth: short JWTs + rotating refresh-token families            | Accepted |
 | [0015](0015-web-autosave-local-drafts.md)       | Web autosave: local drafts first, explicit conflict choice                | Accepted |

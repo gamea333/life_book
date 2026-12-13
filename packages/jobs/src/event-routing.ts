@@ -3,12 +3,15 @@ import type { ServerEvent } from '@lifebook/shared';
 import { jobId } from './job-names';
 import type { JobRequest } from './job-queues';
 
+/** Text entries are analysed once typing has paused this long (docs/SPEC.md Section 15.3). */
+export const TEXT_ANALYSIS_DEBOUNCE_MS = 2 * 60_000;
+
 /**
- * Background jobs caused by a domain event. Job ids derive from the event, so relaying the same
- * event twice enqueues each job once while it is still in the queue; processors also check
+ * Background jobs caused by a domain event (`eventId` is its outbox row id). Job ids derive from
+ * the event, so relaying the same event twice enqueues each job once while it is still in the queue; processors also check
  * entry state before acting, which covers jobs already removed from Redis.
  */
-export function jobsForEvent(event: OutboxEvent): JobRequest[] {
+export function jobsForEvent(event: OutboxEvent, eventId: number): JobRequest[] {
   switch (event.type) {
     case 'media.uploaded':
       return [
@@ -26,11 +29,30 @@ export function jobsForEvent(event: OutboxEvent): JobRequest[] {
           data: { entryId: event.entryId, userId: event.userId },
         },
       ];
-    // Analysis of text edits (debounced) and of new transcripts arrives with entry analysis
-    // (phase 1.10). Deleted
-    // diaries and entries are removed by the purge_deleted schedule.
-    case 'entry.text_changed':
     case 'entry.transcribed':
+      return [
+        {
+          name: 'analyze_entry',
+          id: jobId('analyze_entry', event.entryId, 'transcript', eventId),
+          data: { entryId: event.entryId, userId: event.userId },
+        },
+      ];
+    // Every save while typing lands here; the debounce leaves one analysis per pause.
+    case 'entry.text_changed':
+      return [
+        {
+          name: 'analyze_entry',
+          id: jobId('analyze_entry', event.entryId, 'edit', eventId),
+          data: { entryId: event.entryId, userId: event.userId },
+          debounce: {
+            key: jobId('analyze_entry', event.entryId, 'debounce'),
+            delayMs: TEXT_ANALYSIS_DEBOUNCE_MS,
+          },
+        },
+      ];
+    // Search indexing arrives with embeddings (phase 1.11). Deleted diaries and entries are
+    // removed by the purge_deleted schedule.
+    case 'entry.analyzed':
     case 'entry.deleted':
     case 'diary.deleted':
     case 'entry.status_changed':

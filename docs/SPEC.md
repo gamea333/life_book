@@ -2,7 +2,7 @@
 ## Complete Project Specification, Architecture & Phased Build Plan
 
 > **Working name:** Lifebook (rename freely; search-replace `lifebook`).
-> **Version:** 1.12 — December 2026 (see Changelog at the end)
+> **Version:** 1.13 — December 2026 (see Changelog at the end)
 > **Goal:** A production-grade, privacy-first, AI-assisted multi-diary platform that is **web-first now**, **mobile-app (APK) ready by design**, runs on **₹0 / free tiers**, and is strong enough to showcase on a resume.
 
 ---
@@ -714,7 +714,8 @@ transcript_parts                     -- finished chunks of a transcription in pr
 
 entry_insights
   entry_id pk, user_id, summary_enc, events_enc, tags text[] (encrypted? see 14.6),
-  mood_score smallint, mood_label text, entities_enc, prompt_version, model, created_at, stale boolean
+  mood_score smallint, mood_label text, entities_enc, metrics_enc (template metrics, e.g. gym),
+  source_hash (hash of the analysed text; unchanged + not stale = skip), prompt_version, model, created_at, stale boolean
 
 chunks
   id, user_id, entry_id, diary_id, entry_date, source (text|transcript|summary),
@@ -1412,10 +1413,10 @@ Phase 7  v2 features ......................... ongoing
 - Diary-template hints (gym → extract workout metrics into `metrics` JSON for v2 charts).
 - Debounce for text edits (delayed job with dedup key).
 **Done-when**
-- [ ] Fake provider returns fixture JSON → insight stored encrypted, tags/mood queryable.
-- [ ] Typing simulation (10 saves in 1 min) → only one analysis job runs.
-- [ ] 40-word entry → no LLM call (usage unchanged).
-- [ ] Long transcript (~20k tokens) → map-reduce with N calls ≤ configured cap.
+- [x] Fake provider returns fixture JSON → insight stored encrypted, tags/mood queryable.
+- [x] Typing simulation (10 saves in 1 min) → only one analysis job runs.
+- [x] 40-word entry → no LLM call (usage unchanged).
+- [x] Long transcript (~20k tokens) → map-reduce with N calls ≤ configured cap.
 
 #### 1.11 Embeddings & search
 **Goal:** Private local embeddings + hybrid search.
@@ -1943,6 +1944,7 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context → Decision �
 
 | Version | Date | Change |
 |---|---|---|
+| 1.13 | 2026-12-14 | Entry analysis (ADR 0010): insights record a `source_hash` so unchanged input is never re-analysed; text edits are debounced 2 minutes with a BullMQ de-duplication key; under 40 words a local heuristic insight is saved with no AI call; short same-day text entries (40–300 words) are batched up to 5 per call; input over ~6k tokens is condensed in ~3k-token parts with at most 8 calls per entry; template metrics are stored encrypted in the new `entry_insights.metrics_enc`; text entries stay `READY` (analysis does not fail them) while voice/video move `ANALYZING → EMBEDDING`; new event `entry.analyzed`; `ENTRY_FIELDS` and `INSIGHT_FIELDS` moved to `@lifebook/crypto`. |
 | 1.12 | 2026-12-13 | Transcription (ADR 0009): chunk results are saved encrypted in a new `transcript_parts` table so a restarted job resumes; overlaps are split at their midpoint; silence is detected with ffmpeg `volumedetect` (peak below −50 dB) before any AI call and the entry goes `TRANSCRIBING → READY` (new allowed transition) with an empty transcript; a video without sound, or a user without consent and no local recogniser, also ends `READY` without a transcript; each chunk spends the user's daily media minutes and a spent allowance defers the job to the next UTC midnight with `ai_deferred_until` set; `GET /entries/{id}/transcript` is its own endpoint instead of part of entry detail; new event `entry.transcribed`; `UserCipher` and shared encrypted-field names moved to `@lifebook/crypto`. |
 | 1.11 | 2026-12-12 | AI Gateway (ADR 0008): lives in `packages/ai-gateway` (shared by worker and API) instead of `apps/worker/src/ai-gateway`; embeddings route only to local providers (no `gemini_embed`); breaker state is per process; new error code `AI_OUTPUT_INVALID` (502); deferred jobs go back to the delayed set without using a retry attempt (`jobs_log` status `deferred`); a deferred call in the API is 503 `AI_UNAVAILABLE` with `Retry-After`; quota days are UTC; `GET /v1/ai/quota`. |
 | 1.10 | 2026-12-12 | Media processing (ADR 0007): files are identified by their first bytes and read with a forced ffmpeg demuxer and local-file protocol only; thumbnails are JPEG (`image/jpeg`), not WebP, because common ffmpeg builds lack a WebP encoder; audio copy is Opus 32 kbps mono in WebM (`audio/webm`) and, for video, the speech copy is `audio_stt`; converted files replace the raw upload's share of the storage quota; the verified SHA-256 of the raw file is stored on the upload; new outbox event `media.processed` queues `transcribe`; `GET /v1/entries/{id}/media`, `GET /v1/media/{id}/token` (bearer auth, 5-minute token with its own audience) and `GET /v1/media/{id}/stream?t=…` (200/206/416, `Cache-Control: private, no-store`, `Cross-Origin-Resource-Policy: cross-origin`); request logs redact `t`, `token` and `access_token` query values; worker settings `FFMPEG_PATH`, `FFPROBE_PATH` and the key-encryption keys; the worker ships as a Docker image; `MEDIA_TOO_LONG` is also raised for overlong WebM files whose duration is only known after conversion. |

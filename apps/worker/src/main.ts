@@ -7,6 +7,7 @@ import { ConfigError } from '@lifebook/shared';
 import { ObjectStore } from '@lifebook/storage';
 import { Redis } from 'ioredis';
 import { loadWorkerConfig } from './config';
+import { AnalyzeEntryProcessor } from './jobs/analyze-entry/analyze-entry';
 import { ExpireUploadsProcessor } from './jobs/expire-uploads';
 import { ProcessMediaProcessor } from './jobs/process-media/process-media';
 import { PurgeDeletedProcessor } from './jobs/purge-deleted';
@@ -86,6 +87,7 @@ async function main() {
         gateway,
         tools: { ffmpeg: config.FFMPEG_PATH, ffprobe: config.FFPROBE_PATH },
       }),
+      new AnalyzeEntryProcessor(deps, { keys: keyService, gateway }),
       new PurgeDeletedProcessor(deps),
       new ExpireUploadsProcessor(deps, store),
       new ReapStuckProcessor(deps, queues),

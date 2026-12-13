@@ -16,6 +16,8 @@ export type OutboxEvent =
   | { type: 'media.processed'; entryId: string; userId: string; assetId: string }
   /** A transcript with speech was saved; the entry awaits analysis. */
   | { type: 'entry.transcribed'; entryId: string; userId: string }
+  /** An entry's insight was saved; its text can be indexed for search. */
+  | { type: 'entry.analyzed'; entryId: string; userId: string }
   /** Written by transitionEntry for every status change. */
   | {
       type: 'entry.status_changed';

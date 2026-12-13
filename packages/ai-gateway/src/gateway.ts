@@ -166,6 +166,15 @@ export class AiGateway {
     input: I,
     ctx: CallContext & { cache?: boolean; quota?: QuotaCharge },
   ): Promise<O> {
+    return (await this.runDetailed(prompt, input, ctx)).output;
+  }
+
+  /** As `run`, also naming the provider that answered (`cache` for a cached answer). */
+  async runDetailed<I, O>(
+    prompt: PromptDefinition<I, O>,
+    input: I,
+    ctx: CallContext & { cache?: boolean; quota?: QuotaCharge },
+  ): Promise<{ output: O } & ServedBy> {
     return this.withQuota(ctx, async () => {
       const plan = await this.plan(prompt.purpose, isTextGenerator, ctx);
       const rendered = prompt.render(input);
@@ -182,7 +191,7 @@ export class AiGateway {
         const hit = await this.cache.get(cacheKey);
         if (hit !== null) {
           const parsed = prompt.output.safeParse(extractJson(hit));
-          if (parsed.success) return parsed.data;
+          if (parsed.success) return { output: parsed.data, provider: 'cache', model: 'cache' };
         }
       }
 
@@ -191,11 +200,15 @@ export class AiGateway {
         system: prompt.system,
         prompt: rendered,
         json: true,
-        maxOutputTokens: prompt.maxOutputTokens,
+        maxOutputTokens:
+          typeof prompt.maxOutputTokens === 'function'
+            ? prompt.maxOutputTokens(input)
+            : prompt.maxOutputTokens,
         fixture,
       };
       const first = await this.generateWith(plan, request, ctx);
       let output = parseOutput(prompt, first.text);
+      let served: ServedBy = { provider: first.provider, model: first.model };
       if (!output.ok) {
         const repair = await this.generateWith(
           plan,
@@ -206,10 +219,11 @@ export class AiGateway {
           ctx,
         );
         output = parseOutput(prompt, repair.text);
+        served = { provider: repair.provider, model: repair.model };
       }
       if (!output.ok) throw new AiOutputInvalidError(prompt.id);
       if (cacheKey) await this.cache.set(cacheKey, JSON.stringify(output.value));
-      return output.value;
+      return { output: output.value, ...served };
     });
   }
 
@@ -234,7 +248,7 @@ export class AiGateway {
     plan: Plan<TextGenerator>,
     request: GenerateRequest,
     ctx: CallContext,
-  ): Promise<GenerateResult> {
+  ): Promise<GenerateResult & ServedBy> {
     const estimate = Math.ceil((request.system.length + request.prompt.length) / 3.5);
     const cost: LimitCost = {
       requests: 1,
@@ -244,7 +258,7 @@ export class AiGateway {
     return this.execute(plan, ctx, cost, async (p: TextGenerator) => {
       const result = await p.generate(request);
       return {
-        result,
+        result: { ...result, provider: p.id, model: p.model },
         usage: { tokensIn: result.tokensIn, tokensOut: result.tokensOut, audioSeconds: 0 },
       };
     });

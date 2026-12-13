@@ -1,11 +1,23 @@
 import type { EncryptedField } from './user-cipher';
 
 /**
- * Encrypted columns written by one app and read by another (the worker writes transcripts, the
- * API reads and corrects them). Both must name them identically: the names are bound into the
- * ciphertext.
+ * Encrypted columns used by more than one app (for example the API writes entries and the worker
+ * analyses them). Both must name them identically: the names are bound into the ciphertext.
  */
+export const ENTRY_FIELDS = {
+  title: { table: 'entries', column: 'title_enc', purpose: 'content' },
+  content: { table: 'entries', column: 'content_enc', purpose: 'content' },
+  note: { table: 'entries', column: 'note_enc', purpose: 'content' },
+} as const satisfies Record<string, EncryptedField>;
+
 export const TRANSCRIPT_FIELDS = {
   text: { table: 'transcripts', column: 'text_enc', purpose: 'ai' },
   segments: { table: 'transcripts', column: 'segments_enc', purpose: 'ai' },
+} as const satisfies Record<string, EncryptedField>;
+
+export const INSIGHT_FIELDS = {
+  summary: { table: 'entry_insights', column: 'summary_enc', purpose: 'ai' },
+  events: { table: 'entry_insights', column: 'events_enc', purpose: 'ai' },
+  entities: { table: 'entry_insights', column: 'entities_enc', purpose: 'ai' },
+  metrics: { table: 'entry_insights', column: 'metrics_enc', purpose: 'ai' },
 } as const satisfies Record<string, EncryptedField>;

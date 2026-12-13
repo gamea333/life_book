@@ -82,7 +82,7 @@ export async function relayOutbox(
       try {
         await tracer.startActiveSpan(`outbox ${event.type}`, async (span) => {
           try {
-            for (const job of jobsForEvent(event)) {
+            for (const job of jobsForEvent(event, row.id)) {
               await withTimeout(queues.enqueue(job), timeoutMs);
             }
             const live = liveEventFor(event);

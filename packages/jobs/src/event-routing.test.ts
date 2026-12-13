@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { jobsForEvent, liveEventFor } from './event-routing';
+import { jobsForEvent, liveEventFor, TEXT_ANALYSIS_DEBOUNCE_MS } from './event-routing';
 
 const entryId = randomUUID();
 const userId = randomUUID();
@@ -8,7 +8,7 @@ const userId = randomUUID();
 describe('event routing', () => {
   it('starts media processing when an upload completes, with an id per upload', () => {
     const uploadId = randomUUID();
-    const jobs = jobsForEvent({ type: 'media.uploaded', entryId, userId, uploadId });
+    const jobs = jobsForEvent({ type: 'media.uploaded', entryId, userId, uploadId }, 7);
     expect(jobs).toEqual([
       {
         name: 'process_media',
@@ -17,14 +17,37 @@ describe('event routing', () => {
       },
     ]);
     // The same event always maps to the same job id, so relaying it twice enqueues once.
-    expect(jobsForEvent({ type: 'media.uploaded', entryId, userId, uploadId })).toEqual(jobs);
+    expect(jobsForEvent({ type: 'media.uploaded', entryId, userId, uploadId }, 7)).toEqual(jobs);
   });
 
   it('starts transcription once per processed audio', () => {
     const assetId = randomUUID();
-    expect(jobsForEvent({ type: 'media.processed', entryId, userId, assetId })).toEqual([
+    expect(jobsForEvent({ type: 'media.processed', entryId, userId, assetId }, 8)).toEqual([
       { name: 'transcribe', id: `transcribe.${entryId}.${assetId}`, data: { entryId, userId } },
     ]);
+  });
+
+  it('analyses a new transcript at once', () => {
+    expect(jobsForEvent({ type: 'entry.transcribed', entryId, userId }, 11)).toEqual([
+      {
+        name: 'analyze_entry',
+        id: `analyze_entry.${entryId}.transcript.11`,
+        data: { entryId, userId },
+      },
+    ]);
+  });
+
+  it('debounces analysis of text edits per entry', () => {
+    const [first] = jobsForEvent({ type: 'entry.text_changed', entryId, userId }, 12);
+    const [second] = jobsForEvent({ type: 'entry.text_changed', entryId, userId }, 13);
+    expect(first).toMatchObject({
+      name: 'analyze_entry',
+      id: `analyze_entry.${entryId}.edit.12`,
+      debounce: { key: `analyze_entry.${entryId}.debounce`, delayMs: TEXT_ANALYSIS_DEBOUNCE_MS },
+    });
+    // Each save is its own job id, but they share one debounce key.
+    expect(second?.id).not.toBe(first?.id);
+    expect(second?.debounce?.key).toBe(first?.debounce?.key);
   });
 
   it('turns status changes into live events without jobs', () => {
@@ -36,7 +59,7 @@ describe('event routing', () => {
       status: 'FAILED',
       failureCode: 'MEDIA_INVALID',
     } as const;
-    expect(jobsForEvent(event)).toEqual([]);
+    expect(jobsForEvent(event, 9)).toEqual([]);
     expect(liveEventFor(event)).toEqual({
       userId,
       event: {

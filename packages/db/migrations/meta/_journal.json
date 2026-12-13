@@ -50,6 +50,13 @@
       "when": 1797185978423,
       "tag": "0006_transcript_parts",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797187861805,
+      "tag": "0007_insight_source",
+      "breakpoints": true
     }
   ]
 }

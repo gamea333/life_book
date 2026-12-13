@@ -17,16 +17,14 @@ import {
   type TiptapDoc,
 } from '@lifebook/shared';
 import { and, eq, isNull } from 'drizzle-orm';
-import type { EncryptedField, UserCipher } from '@lifebook/crypto';
+import { ENTRY_FIELDS, type UserCipher } from '@lifebook/crypto';
 import { requireDiary } from '../diaries/diaries.service';
 import { assertEntryDateAllowed } from './entry-date';
 
 const { chunks, diaries, entries, users } = schema;
 export type EntryRow = typeof entries.$inferSelect;
 
-const TITLE: EncryptedField = { table: 'entries', column: 'title_enc', purpose: 'content' };
-const CONTENT: EncryptedField = { table: 'entries', column: 'content_enc', purpose: 'content' };
-const NOTE: EncryptedField = { table: 'entries', column: 'note_enc', purpose: 'content' };
+const { title: TITLE, content: CONTENT, note: NOTE } = ENTRY_FIELDS;
 
 export function toEntryResponse(row: EntryRow, cipher: UserCipher): EntryResponse {
   const content = cipher.decryptNullable(CONTENT, row.id, row.contentEnc, row.keyVersion);

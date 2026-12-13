@@ -80,6 +80,10 @@ export const entryInsights = pgTable(
     summaryEnc: bytea(),
     eventsEnc: bytea(),
     entitiesEnc: bytea(),
+    /** Diary-template metrics (e.g. a gym workout), JSON, encrypted; null when not extracted. */
+    metricsEnc: bytea(),
+    /** Keyed fingerprint of the text this insight was made from: unchanged text is not re-analysed. */
+    sourceHash: text(),
     /** Plaintext for filtering (low sensitivity; docs/SPEC.md Section 14.6). */
     tags: text()
       .array()
