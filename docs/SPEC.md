@@ -2,7 +2,7 @@
 ## Complete Project Specification, Architecture & Phased Build Plan
 
 > **Working name:** Lifebook (rename freely; search-replace `lifebook`).
-> **Version:** 1.11 — December 2026 (see Changelog at the end)
+> **Version:** 1.12 — December 2026 (see Changelog at the end)
 > **Goal:** A production-grade, privacy-first, AI-assisted multi-diary platform that is **web-first now**, **mobile-app (APK) ready by design**, runs on **₹0 / free tiers**, and is strong enough to showcase on a resume.
 
 ---
@@ -708,6 +708,10 @@ transcripts
   entry_id pk, user_id, language, text_enc, segments_enc (json: [{start,end,text}]),
   provider, model, edited_by_user boolean, key_version, created_at
 
+transcript_parts                     -- finished chunks of a transcription in progress (ADR 0009)
+  id, entry_id, user_id, asset_id, ordinal, result_enc, provider, model, key_version, created_at
+  unique (entry_id, asset_id, ordinal); deleted when the transcript is saved
+
 entry_insights
   entry_id pk, user_id, summary_enc, events_enc, tags text[] (encrypted? see 14.6),
   mood_score smallint, mood_label text, entities_enc, prompt_version, model, created_at, stale boolean
@@ -822,7 +826,8 @@ CREATE POLICY entries_owner ON entries
 | GET | /diaries/{id}/pages?from=&to= | list of dates with entry counts + summary flags (calendar/timeline) |
 | GET | /diaries/{id}/pages/{date} | entries of that day + daily summary |
 | PUT | /entries/{id} | create-or-update (client UUID), type, entryDate, content, version |
-| GET | /entries/{id} | detail incl. transcript, insight, media descriptors |
+| GET | /entries/{id} | detail (transcript and media have their own endpoints) |
+| GET | /entries/{id}/transcript | decrypted transcript with segments |
 | PATCH | /entries/{id} | move diary/date, edit note/title, version |
 | PATCH | /entries/{id}/transcript | manual corrections |
 | POST | /entries/{id}/reanalyze | budgeted |
@@ -1938,6 +1943,7 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context → Decision �
 
 | Version | Date | Change |
 |---|---|---|
+| 1.12 | 2026-12-13 | Transcription (ADR 0009): chunk results are saved encrypted in a new `transcript_parts` table so a restarted job resumes; overlaps are split at their midpoint; silence is detected with ffmpeg `volumedetect` (peak below −50 dB) before any AI call and the entry goes `TRANSCRIBING → READY` (new allowed transition) with an empty transcript; a video without sound, or a user without consent and no local recogniser, also ends `READY` without a transcript; each chunk spends the user's daily media minutes and a spent allowance defers the job to the next UTC midnight with `ai_deferred_until` set; `GET /entries/{id}/transcript` is its own endpoint instead of part of entry detail; new event `entry.transcribed`; `UserCipher` and shared encrypted-field names moved to `@lifebook/crypto`. |
 | 1.11 | 2026-12-12 | AI Gateway (ADR 0008): lives in `packages/ai-gateway` (shared by worker and API) instead of `apps/worker/src/ai-gateway`; embeddings route only to local providers (no `gemini_embed`); breaker state is per process; new error code `AI_OUTPUT_INVALID` (502); deferred jobs go back to the delayed set without using a retry attempt (`jobs_log` status `deferred`); a deferred call in the API is 503 `AI_UNAVAILABLE` with `Retry-After`; quota days are UTC; `GET /v1/ai/quota`. |
 | 1.10 | 2026-12-12 | Media processing (ADR 0007): files are identified by their first bytes and read with a forced ffmpeg demuxer and local-file protocol only; thumbnails are JPEG (`image/jpeg`), not WebP, because common ffmpeg builds lack a WebP encoder; audio copy is Opus 32 kbps mono in WebM (`audio/webm`) and, for video, the speech copy is `audio_stt`; converted files replace the raw upload's share of the storage quota; the verified SHA-256 of the raw file is stored on the upload; new outbox event `media.processed` queues `transcribe`; `GET /v1/entries/{id}/media`, `GET /v1/media/{id}/token` (bearer auth, 5-minute token with its own audience) and `GET /v1/media/{id}/stream?t=…` (200/206/416, `Cache-Control: private, no-store`, `Cross-Origin-Resource-Policy: cross-origin`); request logs redact `t`, `token` and `access_token` query values; worker settings `FFMPEG_PATH`, `FFPROBE_PATH` and the key-encryption keys; the worker ships as a Docker image; `MEDIA_TOO_LONG` is also raised for overlong WebM files whose duration is only known after conversion. |
 | 1.9 | 2026-12-12 | Job system (ADR 0006): the outbox relay runs in the worker under an advisory lock (one batch at a time, strict id order) and publishes live events on per-user Redis channels; every entry status change goes through `transitionEntry` (state machine plus `entry.status_changed` outbox event); `GET /v1/events` authenticates with the bearer header (no token in the URL), sends `: ping` every `EVENTS_HEARTBEAT_SECONDS` (25) re-checking the session, and ends when the access token expires; job ids use `.` separators (`process_media.{entryId}.{uploadId}`) because BullMQ forbids `:`; the reaper re-enqueues up to 3 times, then fails the entry with `PROCESSING_TIMEOUT`, and leaves entries whose job is still queued; `jobs_log` records every attempt; Bull Board runs only in development, in the worker on 127.0.0.1:4001; worker settings `OUTBOX_POLL_MS`, `BULL_BOARD_PORT`. |

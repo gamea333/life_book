@@ -1,8 +1,8 @@
 import { stat } from 'node:fs/promises';
 import { JobError, PermanentJobError } from '../../runtime/job-errors';
 import type { Demuxer } from './container-sniffer';
-import type { MediaTools } from './ffprobe';
-import { runTool } from './run-tool';
+import type { MediaTools } from '../../media/media-tools';
+import { runTool } from '../../media/run-tool';
 
 /** A 10-minute video encodes in well under this on a small VM; it only stops runaway jobs. */
 const TRANSCODE_TIMEOUT_MS = 30 * 60_000;

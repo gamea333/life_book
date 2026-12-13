@@ -47,6 +47,11 @@ export abstract class JobProcessor<D extends { traceparent?: string | undefined 
     return Promise.resolve();
   }
 
+  /** Runs when the AI Gateway defers the job until `retryAt`. */
+  protected onDeferred(_data: D, _retryAt: Date): Promise<void> {
+    return Promise.resolve();
+  }
+
   protected entityId(_data: D): string | null {
     return null;
   }
@@ -83,6 +88,11 @@ export abstract class JobProcessor<D extends { traceparent?: string | undefined 
             const durationMs = Math.round(performance.now() - started);
             await this.record(data, 'deferred', attempt, durationMs, 'AI_DEFERRED');
             log.info({ retryAt: err.retryAt.toISOString(), reason: err.reason }, 'job deferred');
+            if (data) {
+              await this.onDeferred(data, err.retryAt).catch((hookError: unknown) => {
+                log.warn({ err: hookError }, 'could not record the deferral');
+              });
+            }
             await job.moveToDelayed(err.retryAt.getTime(), token);
             throw new DelayedError();
           }
@@ -167,6 +177,13 @@ export abstract class EntryJobProcessor extends JobProcessor<EntryJobData> {
     if (!status) return 'skipped';
     await this.processEntry({ ...data, status, job, asUser });
     return 'completed';
+  }
+
+  /** Marks the entry as waiting for AI capacity, so the reaper leaves it alone until then. */
+  protected override async onDeferred(data: EntryJobData, retryAt: Date): Promise<void> {
+    await withUser(this.deps.db, data.userId, (tx) =>
+      tx.update(entries).set({ aiDeferredUntil: retryAt }).where(eq(entries.id, data.entryId)),
+    );
   }
 
   protected override async onFinalFailure(data: EntryJobData, error: JobError): Promise<void> {

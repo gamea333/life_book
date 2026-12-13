@@ -6,3 +6,5 @@ export * from './key-service';
 export * from './keyring';
 export * from './keys';
 export * from './media-stream';
+export * from './user-cipher';
+export * from './encrypted-fields';

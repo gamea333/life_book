@@ -46,6 +46,12 @@ export interface TranscribeResult {
   segments?: TranscriptSegment[];
 }
 
+/** Which provider answered a call (stored with the result, e.g. `transcripts.provider`). */
+export interface ServedBy {
+  provider: string;
+  model: string;
+}
+
 export interface SpeechToText extends ProviderBase {
   transcribe(audio: AudioInput, options: { language?: string }): Promise<TranscribeResult>;
 }

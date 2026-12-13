@@ -16,6 +16,7 @@ import { mediaRoutes } from './modules/media/media.routes';
 import type { ReadinessCheck } from './modules/health/readiness';
 import { meRoutes } from './modules/me/me.routes';
 import { pagesRoutes } from './modules/pages/pages.routes';
+import { transcriptsRoutes } from './modules/transcripts/transcripts.routes';
 import { uploadsRoutes } from './modules/uploads/uploads.routes';
 import { authenticatePlugin } from './plugins/authenticate';
 import { errorHandlerPlugin } from './plugins/error-handler';
@@ -98,6 +99,7 @@ export async function buildApp({
       const content = { db, keyService: services.keyService };
       await v1.register(diariesRoutes, content);
       await v1.register(entriesRoutes, content);
+      await v1.register(transcriptsRoutes, content);
       await v1.register(pagesRoutes, content);
       await v1.register(uploadsRoutes, {
         ...content,

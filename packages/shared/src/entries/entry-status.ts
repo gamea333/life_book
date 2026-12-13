@@ -26,7 +26,8 @@ const TRANSITIONS: Record<EntryStatus, readonly EntryStatus[]> = {
   UPLOADED: ['PROCESSING_MEDIA', 'FAILED'],
   // Diaries with AI disabled skip straight to READY once the media is playable.
   PROCESSING_MEDIA: ['TRANSCRIBING', 'READY', 'FAILED'],
-  TRANSCRIBING: ['ANALYZING', 'FAILED'],
+  // Recordings with no speech (or no sound) skip analysis.
+  TRANSCRIBING: ['ANALYZING', 'READY', 'FAILED'],
   ANALYZING: ['EMBEDDING', 'FAILED'],
   EMBEDDING: ['READY', 'FAILED'],
   // Re-analysis of a finished entry (ENT-7 "reanalyze").

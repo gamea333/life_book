@@ -28,6 +28,7 @@ import {
   type Lane,
   type Provider,
   type Purpose,
+  type ServedBy,
   type SpeechToText,
   type TextGenerator,
   type TranscribeResult,
@@ -126,7 +127,7 @@ export class AiGateway {
   async transcribe(
     audio: AudioInput,
     ctx: CallContext & { language?: string; quota?: QuotaCharge },
-  ): Promise<TranscribeResult> {
+  ): Promise<TranscribeResult & ServedBy> {
     return this.withQuota(ctx, async () => {
       const plan = await this.plan('transcribe', isSpeechToText, ctx);
       const cost: LimitCost = {
@@ -135,7 +136,11 @@ export class AiGateway {
         audioSeconds: Math.ceil(audio.durationSeconds),
       };
       return this.execute(plan, ctx, cost, async (p: SpeechToText) => ({
-        result: await p.transcribe(audio, ctx.language ? { language: ctx.language } : {}),
+        result: {
+          ...(await p.transcribe(audio, ctx.language ? { language: ctx.language } : {})),
+          provider: p.id,
+          model: p.model,
+        },
         usage: { tokensIn: 0, tokensOut: 0, audioSeconds: cost.audioSeconds },
       }));
     });

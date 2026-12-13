@@ -11,6 +11,7 @@ import { ExpireUploadsProcessor } from './jobs/expire-uploads';
 import { ProcessMediaProcessor } from './jobs/process-media/process-media';
 import { PurgeDeletedProcessor } from './jobs/purge-deleted';
 import { ReapStuckProcessor } from './jobs/reap-stuck';
+import { TranscribeProcessor } from './jobs/transcribe/transcribe';
 import { startBullBoard } from './runtime/bull-board';
 import { OutboxRelayLoop } from './runtime/outbox-relay-loop';
 import { startQueueWorkers } from './runtime/queue-workers';
@@ -77,6 +78,12 @@ async function main() {
       new ProcessMediaProcessor(deps, {
         store,
         keys: keyService,
+        tools: { ffmpeg: config.FFMPEG_PATH, ffprobe: config.FFPROBE_PATH },
+      }),
+      new TranscribeProcessor(deps, {
+        store,
+        keys: keyService,
+        gateway,
         tools: { ffmpeg: config.FFMPEG_PATH, ffprobe: config.FFPROBE_PATH },
       }),
       new PurgeDeletedProcessor(deps),

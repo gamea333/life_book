@@ -10,7 +10,7 @@ import {
   type PutDiaryRequest,
 } from '@lifebook/shared';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import type { EncryptedField, UserCipher } from '../../lib/user-cipher';
+import type { EncryptedField, UserCipher } from '@lifebook/crypto';
 
 const { diaries } = schema;
 type DiaryRow = typeof diaries.$inferSelect;

@@ -1,7 +1,7 @@
 import { schema, type Transaction } from '@lifebook/db';
 import type { DayPageResponse, PageListResponse, PageRangeQuery } from '@lifebook/shared';
 import { and, asc, between, count, eq, isNull } from 'drizzle-orm';
-import type { EncryptedField, UserCipher } from '../../lib/user-cipher';
+import type { EncryptedField, UserCipher } from '@lifebook/crypto';
 import { requireDiary } from '../diaries/diaries.service';
 import { toEntryResponse } from '../entries/entries.service';
 

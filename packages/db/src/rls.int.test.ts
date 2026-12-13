@@ -22,6 +22,7 @@ const USER_TABLES = [
   'media_assets',
   'uploads',
   'transcripts',
+  'transcript_parts',
   'entry_insights',
   'chunks',
   'summaries',

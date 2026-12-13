@@ -24,10 +24,11 @@ import {
 } from '../../runtime/job-processor';
 import { sniffContainer, SNIFF_BYTES, type Demuxer } from './container-sniffer';
 import { extractThumbnail, transcodeAudio, transcodeVideo } from './ffmpeg';
-import { DEFAULT_TOOLS, probeMedia, type MediaTools } from './ffprobe';
+import { DEFAULT_TOOLS, type MediaTools } from '../../media/media-tools';
+import { withTempDir } from '../../media/temp-dir';
+import { probeMedia } from './ffprobe';
 import { assertDuration, transcodeWindowSeconds, validateProbe } from './media-validation';
 import { storeEncrypted, type StoredObject } from './store-encrypted';
-import { withTempDir } from './temp-dir';
 
 const { diaries, entries, mediaAssets, uploads, users } = schema;
 

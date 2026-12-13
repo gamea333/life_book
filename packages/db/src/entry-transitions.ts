@@ -41,6 +41,8 @@ export async function transitionEntry(
       status: to,
       failureCode: to === 'FAILED' ? (failureCode ?? 'PROCESSING_FAILED') : null,
       failureDetail: null,
+      // Any move ends a wait for AI capacity.
+      aiDeferredUntil: null,
     })
     .where(eq(entries.id, entryId))
     .returning({

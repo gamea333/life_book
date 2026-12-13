@@ -41,6 +41,33 @@ export const transcripts = pgTable('transcripts', {
   updatedAt: updatedAt(),
 });
 
+/**
+ * Finished pieces of a transcription in progress, one per audio chunk, so a retried job resumes
+ * after the last chunk it finished. Deleted when the whole transcript is saved.
+ */
+export const transcriptParts = pgTable(
+  'transcript_parts',
+  {
+    id: id(),
+    entryId: uuid()
+      .notNull()
+      .references(() => entries.id, { onDelete: 'cascade' }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The audio asset being transcribed; parts of another asset are never reused. */
+    assetId: uuid().notNull(),
+    ordinal: integer().notNull(),
+    /** JSON `{ language, segments: [{ start, end, text }] }` with absolute times, encrypted. */
+    resultEnc: bytea().notNull(),
+    provider: text().notNull(),
+    model: text().notNull(),
+    keyVersion: keyVersion(),
+    createdAt: createdAt(),
+  },
+  (t) => [unique('transcript_parts_chunk_unique').on(t.entryId, t.assetId, t.ordinal)],
+);
+
 export const entryInsights = pgTable(
   'entry_insights',
   {

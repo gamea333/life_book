@@ -1,4 +1,4 @@
-import type { KeyService } from '@lifebook/crypto';
+import { userCipher, type KeyService } from '@lifebook/crypto';
 import { withUser, type Database } from '@lifebook/db';
 import {
   AppError,
@@ -10,7 +10,6 @@ import {
 } from '@lifebook/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { userCipher } from '../../lib/user-cipher';
 import { authOf } from '../../plugins/authenticate';
 import { idempotencyPlugin } from '../../plugins/idempotency';
 import {

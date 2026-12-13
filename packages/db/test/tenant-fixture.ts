@@ -95,6 +95,16 @@ export async function createTenant(db: Database): Promise<string> {
     model: 'fake',
     ...k,
   });
+  await db.insert(s.transcriptParts).values({
+    userId,
+    entryId,
+    assetId: randomUUID(),
+    ordinal: 0,
+    resultEnc: CIPHERTEXT,
+    provider: 'fake',
+    model: 'fake',
+    ...k,
+  });
   await db.insert(s.entryInsights).values({ userId, entryId, tags: ['test'], moodScore: 1, ...k });
   await db.insert(s.chunks).values({
     userId,

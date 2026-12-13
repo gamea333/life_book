@@ -17,7 +17,7 @@ import {
   type TiptapDoc,
 } from '@lifebook/shared';
 import { and, eq, isNull } from 'drizzle-orm';
-import type { EncryptedField, UserCipher } from '../../lib/user-cipher';
+import type { EncryptedField, UserCipher } from '@lifebook/crypto';
 import { requireDiary } from '../diaries/diaries.service';
 import { assertEntryDateAllowed } from './entry-date';
 

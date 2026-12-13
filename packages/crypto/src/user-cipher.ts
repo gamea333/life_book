@@ -1,11 +1,7 @@
-import {
-  decryptFieldText,
-  encryptField,
-  keyedFingerprint,
-  type KeyPurpose,
-  type KeyService,
-  type UserDataKeys,
-} from '@lifebook/crypto';
+import { decryptFieldText, encryptField } from './field';
+import { keyedFingerprint } from './fingerprint';
+import type { KeyService } from './key-service';
+import type { KeyPurpose, UserDataKeys } from './keys';
 
 /** An encrypted column and the subkey that protects it (docs/SPEC.md Section 14.2). */
 export interface EncryptedField {

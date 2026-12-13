@@ -12,7 +12,7 @@ import {
 } from '@lifebook/shared';
 import { storageKeys, type ObjectStore, type UploadedPart } from '@lifebook/storage';
 import { and, eq, gt, sql, sum } from 'drizzle-orm';
-import type { UserCipher } from '../../lib/user-cipher';
+import type { UserCipher } from '@lifebook/crypto';
 import { ensureMediaEntry, requireEntryForUpdate } from '../entries/entries.service';
 
 const { entries, mediaAssets, uploads, users } = schema;

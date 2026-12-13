@@ -2,14 +2,8 @@ import { z } from 'zod';
 import { JobError, PermanentJobError } from '../../runtime/job-errors';
 import type { Demuxer } from './container-sniffer';
 import type { MediaProbe } from './media-validation';
-import { runTool } from './run-tool';
-
-export interface MediaTools {
-  ffmpeg: string;
-  ffprobe: string;
-}
-
-export const DEFAULT_TOOLS: MediaTools = { ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' };
+import type { MediaTools } from '../../media/media-tools';
+import { runTool } from '../../media/run-tool';
 
 const PROBE_TIMEOUT_MS = 60_000;
 

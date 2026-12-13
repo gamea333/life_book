@@ -1,28 +1,33 @@
 import { spawn } from 'node:child_process';
-import { JobError } from '../../runtime/job-errors';
+import { JobError } from '../runtime/job-errors';
 
 export interface ToolResult {
   /** Exit code; null when the tool was ended by a signal. */
   code: number | null;
   signal: NodeJS.Signals | null;
   stdout: string;
+  /** Only with `captureStderr`; never log it (media tools echo file metadata there). */
+  stderr: string;
 }
 
 export interface RunToolOptions {
   timeoutMs: number;
   /** Output beyond this is dropped (the tool is not trusted to stay small). */
   maxStdoutBytes?: number;
+  /** Keep standard error (bounded like stdout) for tools that report results there. */
+  captureStderr?: boolean;
 }
 
 /**
  * Runs an external tool without a shell and waits for it. Resolves with the exit status even when
  * it is non-zero; rejects with a retryable JobError if the tool cannot start or runs out of time.
- * Standard error is discarded: media tools echo file metadata, which must not reach logs.
+ * Standard error is discarded unless asked for: media tools echo file metadata, which must not
+ * reach logs.
  */
 export function runTool(
   binary: string,
   args: string[],
-  { timeoutMs, maxStdoutBytes = 1024 * 1024 }: RunToolOptions,
+  { timeoutMs, maxStdoutBytes = 1024 * 1024, captureStderr = false }: RunToolOptions,
 ): Promise<ToolResult> {
   return new Promise((resolve, reject) => {
     const child = spawn(binary, args, { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -32,7 +37,16 @@ export function runTool(
       if (size < maxStdoutBytes) chunks.push(chunk);
       size += chunk.length;
     });
-    child.stderr.resume();
+    const errChunks: Buffer[] = [];
+    let errSize = 0;
+    if (captureStderr) {
+      child.stderr.on('data', (chunk: Buffer) => {
+        if (errSize < maxStdoutBytes) errChunks.push(chunk);
+        errSize += chunk.length;
+      });
+    } else {
+      child.stderr.resume();
+    }
 
     let timedOut = false;
     const timer = setTimeout(() => {
@@ -57,7 +71,12 @@ export function runTool(
         );
         return;
       }
-      resolve({ code, signal, stdout: Buffer.concat(chunks).toString('utf8') });
+      resolve({
+        code,
+        signal,
+        stdout: Buffer.concat(chunks).toString('utf8'),
+        stderr: Buffer.concat(errChunks).toString('utf8'),
+      });
     });
   });
 }

@@ -28,7 +28,7 @@ import {
   type Fixture,
 } from '../../../test/media-fixtures';
 import { startQueueWorkers, type QueueWorkers } from '../../runtime/queue-workers';
-import { DEFAULT_TOOLS } from './ffprobe';
+import { DEFAULT_TOOLS } from '../../media/media-tools';
 import { ProcessMediaProcessor } from './process-media';
 
 const { entries, jobsLog, mediaAssets, outbox, uploads, userKeys, users } = schema;

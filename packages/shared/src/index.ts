@@ -14,4 +14,5 @@ export * from './schemas/events';
 export * from './schemas/me';
 export * from './schemas/media';
 export * from './schemas/pages';
+export * from './schemas/transcripts';
 export * from './schemas/uploads';
