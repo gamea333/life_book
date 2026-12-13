@@ -21,6 +21,7 @@ import {
   isSpeechToText,
   isTextGenerator,
   type AudioInput,
+  type EmbedKind,
   type EmbedResult,
   type Embedder,
   type GenerateRequest,
@@ -227,7 +228,23 @@ export class AiGateway {
     });
   }
 
-  async embed(texts: string[], ctx: CallContext): Promise<EmbedResult> {
+  /**
+   * Loads the embedding model before the first index or search needs it (Section 16.1). The
+   * first run downloads the weights, so callers start this without waiting for it.
+   */
+  async warmEmbedder(): Promise<void> {
+    for (const id of this.deps.config.routes.embed) {
+      const provider = this.deps.providers.get(id);
+      if (provider && isEmbedder(provider)) await provider.warm?.();
+    }
+  }
+
+  /** Embeds stored text (`passage`) or a search (`query`) with a local model only. */
+  async embed(
+    texts: string[],
+    ctx: CallContext,
+    kind: EmbedKind = 'passage',
+  ): Promise<EmbedResult> {
     const plan = await this.plan('embed', isEmbedder, ctx);
     const tokens = Math.ceil(texts.reduce((sum, t) => sum + t.length, 0) / 4);
     return this.execute(
@@ -235,7 +252,7 @@ export class AiGateway {
       ctx,
       { requests: 1, tokens, audioSeconds: 0 },
       async (p: Embedder) => {
-        const result = await p.embed(texts);
+        const result = await p.embed(texts, kind);
         return {
           result,
           usage: { tokensIn: result.tokensIn, tokensOut: 0, audioSeconds: 0 },

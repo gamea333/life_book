@@ -5,7 +5,8 @@ import { FakeControl, FakeEmbedder, FakeSpeechToText, FakeTextGenerator } from '
 import { GeminiTextGenerator } from './gemini';
 import { GroqSpeechToText, GroqTextGenerator } from './groq';
 import type { FetchLike } from './http';
-import { OllamaEmbedder, OllamaTextGenerator, WhisperCppSpeechToText } from './local';
+import { OllamaTextGenerator, WhisperCppSpeechToText } from './local';
+import { OnnxEmbedder } from './onnx-embedder';
 
 export interface ProviderSet {
   providers: Map<string, Provider>;
@@ -28,15 +29,30 @@ export function buildProviders(
 
   for (const [id, spec] of Object.entries(config.providers)) {
     const model =
-      spec.adapter === 'ollama_embed' && env.EMBEDDING_MODEL ? env.EMBEDDING_MODEL : spec.model;
+      spec.adapter === 'onnx_embed' && env.EMBEDDING_MODEL ? env.EMBEDDING_MODEL : spec.model;
     const identity = { id, model, local: spec.local };
+
+    if (spec.adapter === 'onnx_embed') {
+      const mode = env.EMBEDDING_MODE ?? (env.AI_MODE === 'real' ? 'local' : 'fake');
+      if (mode === 'local') {
+        providers.set(
+          id,
+          new OnnxEmbedder({
+            id,
+            model,
+            ...(env.EMBEDDING_CACHE_DIR && { cacheDir: env.EMBEDDING_CACHE_DIR }),
+          }),
+        );
+        continue;
+      }
+    }
 
     if (env.AI_MODE === 'fake') {
       const control = new FakeControl();
       controls.set(id, control);
       if (spec.adapter === 'groq_stt' || spec.adapter === 'whisper_cpp') {
         providers.set(id, new FakeSpeechToText(identity, control));
-      } else if (spec.adapter === 'ollama_embed') {
+      } else if (spec.adapter === 'onnx_embed') {
         providers.set(id, new FakeEmbedder(identity, schema.EMBEDDING_DIMENSIONS, control));
       } else {
         providers.set(id, new FakeTextGenerator(identity, control));
@@ -75,11 +91,9 @@ export function buildProviders(
         if (options) providers.set(id, new OllamaTextGenerator(options));
         break;
       }
-      case 'ollama_embed': {
-        const options = local(env.OLLAMA_URL);
-        if (options) providers.set(id, new OllamaEmbedder(options));
+      case 'onnx_embed':
+        providers.set(id, new FakeEmbedder(identity, schema.EMBEDDING_DIMENSIONS));
         break;
-      }
     }
   }
   return { providers, controls };

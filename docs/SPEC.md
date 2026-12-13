@@ -2,7 +2,7 @@
 ## Complete Project Specification, Architecture & Phased Build Plan
 
 > **Working name:** Lifebook (rename freely; search-replace `lifebook`).
-> **Version:** 1.13 — December 2026 (see Changelog at the end)
+> **Version:** 1.14 — December 2026 (see Changelog at the end)
 > **Goal:** A production-grade, privacy-first, AI-assisted multi-diary platform that is **web-first now**, **mobile-app (APK) ready by design**, runs on **₹0 / free tiers**, and is strong enough to showcase on a resume.
 
 ---
@@ -849,7 +849,7 @@ CREATE POLICY entries_owner ON entries
 ### 12.5 AI, search, summaries
 | Method | Path | Notes |
 |---|---|---|
-| GET | /search?q=&diaryIds=&from=&to=&type=&mode=hybrid|keyword|semantic | results with snippets & timestamps |
+| GET | /search?q=&diaryIds=&from=&to=&type=&mode=hybrid|keyword|semantic&limit= | one result per entry: title, snippet, source, playback times, score; `degraded` when hybrid fell back to keywords |
 | POST | /ask | {question, scope, conversationId?} → answer + citations |
 | GET | /conversations · /conversations/{id} | history |
 | DELETE | /conversations/{id} | |
@@ -1425,10 +1425,10 @@ Phase 7  v2 features ......................... ongoing
 - `embed_entry`: chunk text/transcript/summary, encrypt chunk text, compute tsvector + embedding, replace old chunks atomically.
 - `GET /search`: keyword (FTS), semantic (vector), hybrid (RRF), filters, snippets (decrypt top results only), media timestamps.
 **Done-when**
-- [ ] Search "funding" finds entries containing "investors"/"raise" semantically (fixture set).
-- [ ] Hybrid beats keyword-only on a small labelled test set (record MRR in README).
-- [ ] Search never returns another user's chunks (RLS test).
-- [ ] p95 search latency < 300 ms on 10k chunks (seeded benchmark).
+- [x] Search "funding" finds entries containing "investors"/"raise" semantically (fixture set).
+- [x] Hybrid beats keyword-only on a small labelled test set (record MRR in README).
+- [x] Search never returns another user's chunks (RLS test).
+- [x] p95 search latency < 300 ms on 10k chunks (seeded benchmark).
 
 #### 1.12 Ask your diary (RAG)
 **Goal:** Grounded Q&A with citations, cheap on tokens.
@@ -1838,6 +1838,8 @@ GEMINI_API_KEY=
 LOCAL_WHISPER_URL=http://whisper:8080
 OLLAMA_URL=http://ollama:11434
 EMBEDDING_MODEL=Xenova/multilingual-e5-small
+EMBEDDING_MODE=local|fake          # default: local when AI_MODE=real
+EMBEDDING_CACHE_DIR=/var/lib/lifebook/models   # mount a volume; default ~/.cache/lifebook/models
 AI_CONFIG_PATH=/app/config/ai.yaml
 
 # --- Email / Push ---
@@ -1944,6 +1946,7 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context → Decision �
 
 | Version | Date | Change |
 |---|---|---|
+| 1.14 | 2026-12-14 | Embeddings and search (ADR 0011): the embedding model runs in-process with ONNX Runtime (`onnx_embed` adapter replaces `ollama_embed`); `EMBEDDING_MODE` (`local`/`fake`) and `EMBEDDING_CACHE_DIR` settings; `entry.analyzed` is written whenever analysis ends (also without an insight and for diaries with AI off) and queues `embed_entry` with a 5-second debounce; chunks ~1,200 characters with ~200 overlap, heuristic summaries not indexed; chunk text encrypted (`CHUNK_FIELDS`); new failure code `INDEXING_FAILED` (voice/video only); `GET /search` returns one result per entry, adds `limit` and `degraded`, excludes deleted entries and locked diaries, uses HNSW iterative scans and is limited to 60 requests a minute per user. |
 | 1.13 | 2026-12-14 | Entry analysis (ADR 0010): insights record a `source_hash` so unchanged input is never re-analysed; text edits are debounced 2 minutes with a BullMQ de-duplication key; under 40 words a local heuristic insight is saved with no AI call; short same-day text entries (40–300 words) are batched up to 5 per call; input over ~6k tokens is condensed in ~3k-token parts with at most 8 calls per entry; template metrics are stored encrypted in the new `entry_insights.metrics_enc`; text entries stay `READY` (analysis does not fail them) while voice/video move `ANALYZING → EMBEDDING`; new event `entry.analyzed`; `ENTRY_FIELDS` and `INSIGHT_FIELDS` moved to `@lifebook/crypto`. |
 | 1.12 | 2026-12-13 | Transcription (ADR 0009): chunk results are saved encrypted in a new `transcript_parts` table so a restarted job resumes; overlaps are split at their midpoint; silence is detected with ffmpeg `volumedetect` (peak below −50 dB) before any AI call and the entry goes `TRANSCRIBING → READY` (new allowed transition) with an empty transcript; a video without sound, or a user without consent and no local recogniser, also ends `READY` without a transcript; each chunk spends the user's daily media minutes and a spent allowance defers the job to the next UTC midnight with `ai_deferred_until` set; `GET /entries/{id}/transcript` is its own endpoint instead of part of entry detail; new event `entry.transcribed`; `UserCipher` and shared encrypted-field names moved to `@lifebook/crypto`. |
 | 1.11 | 2026-12-12 | AI Gateway (ADR 0008): lives in `packages/ai-gateway` (shared by worker and API) instead of `apps/worker/src/ai-gateway`; embeddings route only to local providers (no `gemini_embed`); breaker state is per process; new error code `AI_OUTPUT_INVALID` (502); deferred jobs go back to the delayed set without using a retry attempt (`jobs_log` status `deferred`); a deferred call in the API is 503 `AI_UNAVAILABLE` with `Retry-After`; quota days are UTC; `GET /v1/ai/quota`. |

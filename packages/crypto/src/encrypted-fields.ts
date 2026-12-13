@@ -21,3 +21,8 @@ export const INSIGHT_FIELDS = {
   entities: { table: 'entry_insights', column: 'entities_enc', purpose: 'ai' },
   metrics: { table: 'entry_insights', column: 'metrics_enc', purpose: 'ai' },
 } as const satisfies Record<string, EncryptedField>;
+
+/** Search chunks: copies of entry, transcript and summary text, bound to the chunk's id. */
+export const CHUNK_FIELDS = {
+  text: { table: 'chunks', column: 'text_enc', purpose: 'ai' },
+} as const satisfies Record<string, EncryptedField>;

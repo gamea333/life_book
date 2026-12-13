@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { jobsForEvent, liveEventFor, TEXT_ANALYSIS_DEBOUNCE_MS } from './event-routing';
+import {
+  INDEX_DEBOUNCE_MS,
+  jobsForEvent,
+  liveEventFor,
+  TEXT_ANALYSIS_DEBOUNCE_MS,
+} from './event-routing';
 
 const entryId = randomUUID();
 const userId = randomUUID();
@@ -48,6 +53,16 @@ describe('event routing', () => {
     // Each save is its own job id, but they share one debounce key.
     expect(second?.id).not.toBe(first?.id);
     expect(second?.debounce?.key).toBe(first?.debounce?.key);
+  });
+
+  it('indexes an entry once its analysis stage ends, folding close announcements', () => {
+    const [job] = jobsForEvent({ type: 'entry.analyzed', entryId, userId }, 14);
+    expect(job).toEqual({
+      name: 'embed_entry',
+      id: `embed_entry.${entryId}.14`,
+      data: { entryId, userId },
+      debounce: { key: `embed_entry.${entryId}.debounce`, delayMs: INDEX_DEBOUNCE_MS },
+    });
   });
 
   it('turns status changes into live events without jobs', () => {

@@ -3,6 +3,7 @@ import { ProviderError, type ProviderFailure } from '../errors';
 import type {
   AudioInput,
   Embedder,
+  EmbedKind,
   EmbedResult,
   GenerateRequest,
   GenerateResult,
@@ -111,9 +112,10 @@ export class FakeEmbedder implements Embedder {
     ({ id: this.id, model: this.model, local: this.local } = identity);
   }
 
-  embed(texts: string[]): Promise<EmbedResult> {
+  embed(texts: string[], _kind?: EmbedKind): Promise<EmbedResult> {
     this.control.enter();
     return Promise.resolve({
+      // The kind is ignored, so a search for an entry's exact text finds it.
       vectors: texts.map((text) => this.vector(text)),
       tokensIn: texts.reduce((sum, t) => sum + wordCount(t), 0),
     });

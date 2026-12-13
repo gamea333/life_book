@@ -8,6 +8,7 @@ import { ObjectStore } from '@lifebook/storage';
 import { Redis } from 'ioredis';
 import { loadWorkerConfig } from './config';
 import { AnalyzeEntryProcessor } from './jobs/analyze-entry/analyze-entry';
+import { EmbedEntryProcessor } from './jobs/embed-entry/embed-entry';
 import { ExpireUploadsProcessor } from './jobs/expire-uploads';
 import { ProcessMediaProcessor } from './jobs/process-media/process-media';
 import { PurgeDeletedProcessor } from './jobs/purge-deleted';
@@ -62,6 +63,15 @@ async function main() {
     logger,
   });
   logger.info({ aiMode: gateway.mode }, 'ai gateway ready');
+  // The first start downloads the embedding model; jobs that need it wait for the same load.
+  gateway.warmEmbedder().then(
+    () => {
+      logger.info('embedding model ready');
+    },
+    (err: unknown) => {
+      logger.warn({ err }, 'embedding model could not be loaded yet');
+    },
+  );
   const deps = { db: database.db, logger };
 
   const relay = new OutboxRelayLoop(
@@ -88,6 +98,7 @@ async function main() {
         tools: { ffmpeg: config.FFMPEG_PATH, ffprobe: config.FFPROBE_PATH },
       }),
       new AnalyzeEntryProcessor(deps, { keys: keyService, gateway }),
+      new EmbedEntryProcessor(deps, { keys: keyService, gateway }),
       new PurgeDeletedProcessor(deps),
       new ExpireUploadsProcessor(deps, store),
       new ReapStuckProcessor(deps, queues),

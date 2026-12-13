@@ -23,6 +23,8 @@ import {
 } from './errors';
 import { AiGateway, type CallContext } from './gateway';
 import { definePrompt } from './prompts';
+import { FakeEmbedder } from './providers/fake';
+import { OnnxEmbedder } from './providers/onnx-embedder';
 import { buildProviders } from './providers/registry';
 import { DatabaseUsageSink } from './usage';
 
@@ -464,8 +466,21 @@ describe('fake mode makes no real API calls', () => {
     }
   });
 
-  it('real mode without keys builds no cloud providers', () => {
+  it('real mode without keys builds no cloud providers, only the in-process embedder', () => {
     const { providers } = buildProviders(DEFAULT_GATEWAY_CONFIG, { AI_MODE: 'real' });
-    expect(providers.size).toBe(0);
+    expect([...providers.keys()]).toEqual(['local_embed']);
+    expect(providers.get('local_embed')).toBeInstanceOf(OnnxEmbedder);
+  });
+
+  it('runs the real embedding model in fake mode only when asked', () => {
+    const fake = buildProviders(DEFAULT_GATEWAY_CONFIG, { AI_MODE: 'fake' });
+    expect(fake.providers.get('local_embed')).toBeInstanceOf(FakeEmbedder);
+    const local = buildProviders(DEFAULT_GATEWAY_CONFIG, {
+      AI_MODE: 'fake',
+      EMBEDDING_MODE: 'local',
+    });
+    expect(local.providers.get('local_embed')).toBeInstanceOf(OnnxEmbedder);
+    // Building it loads nothing: the model is fetched on first use.
+    expect(local.providers.get('gemini_lite')).toBeDefined();
   });
 });

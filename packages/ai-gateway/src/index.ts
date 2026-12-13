@@ -6,6 +6,7 @@ export * from './errors';
 export * from './gateway';
 export * from './prompts';
 export * from './providers/fake';
+export * from './providers/onnx-embedder';
 export * from './types';
 export * from './usage';
 export * from './user-quota';

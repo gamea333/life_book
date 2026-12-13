@@ -81,8 +81,13 @@ export interface EmbedResult {
   tokensIn: number;
 }
 
+/** Stored text is a `passage`; a search is a `query` (E5 embeds them differently). */
+export type EmbedKind = 'passage' | 'query';
+
 export interface Embedder extends ProviderBase {
-  embed(texts: string[]): Promise<EmbedResult>;
+  embed(texts: string[], kind: EmbedKind): Promise<EmbedResult>;
+  /** Loads the model ahead of the first request, where that takes time. */
+  warm?(): Promise<void>;
 }
 
 export type Provider = SpeechToText | TextGenerator | Embedder;

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ProviderError } from '../errors';
 import { GeminiTextGenerator } from './gemini';
 import { GroqSpeechToText, GroqTextGenerator } from './groq';
-import { OllamaEmbedder, OllamaTextGenerator, WhisperCppSpeechToText } from './local';
+import { OllamaTextGenerator, WhisperCppSpeechToText } from './local';
 
 function respond(status: number, body: unknown = {}, headers: Record<string, string> = {}) {
   return vi.fn((_url: string | URL | Request, _init?: RequestInit) =>
@@ -86,7 +86,6 @@ describe('provider adapters (stubbed network)', () => {
   it('local adapters talk to their own base URL', async () => {
     const whisper = respond(200, { text: 'local words' });
     const ollama = respond(200, { message: { content: 'x' }, prompt_eval_count: 2, eval_count: 1 });
-    const embed = respond(200, { embeddings: [[0.1, 0.2]], prompt_eval_count: 5 });
     const audio = { data: new Uint8Array(1), mimeType: 'audio/webm', durationSeconds: 1 };
 
     await new WhisperCppSpeechToText({
@@ -101,17 +100,9 @@ describe('provider adapters (stubbed network)', () => {
       baseUrl: 'http://o:11434',
       fetch: ollama,
     }).generate(request);
-    const embedded = await new OllamaEmbedder({
-      id: 'e',
-      model: 'm',
-      baseUrl: 'http://o:11434',
-      fetch: embed,
-    }).embed(['a']);
 
     expect(whisper.mock.calls[0]?.[0]).toBe('http://w:8080/inference');
     expect(ollama.mock.calls[0]?.[0]).toBe('http://o:11434/api/chat');
-    expect(embed.mock.calls[0]?.[0]).toBe('http://o:11434/api/embed');
-    expect(embedded).toEqual({ vectors: [[0.1, 0.2]], tokensIn: 5 });
   });
 
   it('maps HTTP failures to provider errors without echoing the body', async () => {

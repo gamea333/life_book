@@ -312,6 +312,18 @@ describe('analyze_entry', () => {
     expect(calls).toEqual(['analyze_entry']);
   });
 
+  it('makes no AI call for a diary with AI off, but still queues search indexing', async () => {
+    const user = await newUser();
+    await owner.db.update(diaries).set({ aiEnabled: false }).where(eq(diaries.id, user.diaryId));
+    const entryId = await textEntry(user, words(90), '2026-12-12');
+    await analyse(user.userId, entryId);
+    await settled(entryId);
+    expect(calls).toEqual([]);
+    expect(await insightOf(entryId)).toBeUndefined();
+    const events = await owner.db.select().from(outbox).where(eq(outbox.aggregateId, entryId));
+    expect(events.map((e) => e.eventType)).toEqual(['entry.analyzed']);
+  });
+
   it('extracts workout metrics for a gym diary', async () => {
     const user = await newUser({ template: 'gym' });
     const entryId = await textEntry(

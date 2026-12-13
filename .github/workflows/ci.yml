@@ -38,6 +38,12 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      # Search-quality tests run the local embedding model; keep its weights between runs.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/lifebook/models
+          key: embedding-model-Xenova-multilingual-e5-small-q8
+
       - name: Test
         run: pnpm test
 

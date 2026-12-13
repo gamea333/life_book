@@ -101,7 +101,7 @@ export class AnalyzeEntryProcessor extends EntryJobProcessor {
     const loaded = await ctx.asUser((tx) => this.#load(tx, ctx.entryId, cipher));
     if (loaded === 'skip') return;
     if (loaded === 'nothing-to-analyse') {
-      await ctx.asUser((tx) => this.#moveOn(tx, ctx.entryId));
+      await ctx.asUser((tx) => this.#moveOn(tx, ctx.userId, ctx.entryId, true));
       return;
     }
     const source = loaded;
@@ -112,7 +112,7 @@ export class AnalyzeEntryProcessor extends EntryJobProcessor {
     } catch (error) {
       if (error instanceof AiConsentRequiredError) {
         // No cloud AI allowed and no local model: the entry stays usable without an insight.
-        await ctx.asUser((tx) => this.#moveOn(tx, ctx.entryId));
+        await ctx.asUser((tx) => this.#moveOn(tx, ctx.userId, ctx.entryId, true));
         return;
       }
       if (error instanceof AiOutputInvalidError) {
@@ -131,7 +131,7 @@ export class AnalyzeEntryProcessor extends EntryJobProcessor {
         const hash = entryId === source.entryId ? source.sourceHash : undefined;
         await this.#save(tx, ctx.userId, entryId, analysis, cipher, hash);
       }
-      await this.#moveOn(tx, ctx.entryId);
+      await this.#moveOn(tx, ctx.userId, ctx.entryId, false);
     });
   }
 
@@ -243,8 +243,9 @@ export class AnalyzeEntryProcessor extends EntryJobProcessor {
     let text: string;
     let sourceHash: string;
     if (entry.type === 'text') {
-      // Diaries with AI off get no insights (DIA-4); there is nothing to move on.
-      if (!row.aiEnabled || !entry.contentEnc || !entry.contentHash) return 'skip';
+      if (!entry.contentEnc || !entry.contentHash) return 'nothing-to-analyse';
+      // Diaries with AI off get no insights (DIA-4), but their text is still indexed for search.
+      if (!row.aiEnabled) return 'nothing-to-analyse';
       const content = cipher.decrypt(
         ENTRY_FIELDS.content,
         entry.id,
@@ -395,15 +396,23 @@ export class AnalyzeEntryProcessor extends EntryJobProcessor {
     await appendOutboxEvent(tx, { type: 'entry.analyzed', entryId, userId });
   }
 
-  /** A voice or video entry leaves ANALYZING (to EMBEDDING, for search indexing). */
-  async #moveOn(tx: Transaction, entryId: string): Promise<void> {
+  /**
+   * Ends the analysis stage: a voice or video entry leaves ANALYZING for EMBEDDING, and, unless
+   * `#save` already did, `entry.analyzed` queues search indexing (text entries included).
+   */
+  async #moveOn(
+    tx: Transaction,
+    userId: string,
+    entryId: string,
+    announce: boolean,
+  ): Promise<void> {
     const [row] = await tx
       .select({ status: entries.status, deletedAt: entries.deletedAt })
       .from(entries)
       .where(eq(entries.id, entryId))
       .for('update');
-    if (row?.status === 'ANALYZING' && !row.deletedAt) {
-      await transitionEntry(tx, entryId, 'EMBEDDING');
-    }
+    if (!row || row.deletedAt) return;
+    if (row.status === 'ANALYZING') await transitionEntry(tx, entryId, 'EMBEDDING');
+    if (announce) await appendOutboxEvent(tx, { type: 'entry.analyzed', entryId, userId });
   }
 }

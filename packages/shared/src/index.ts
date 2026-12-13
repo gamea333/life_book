@@ -12,6 +12,7 @@ export * from './schemas/diaries';
 export * from './schemas/entries';
 export * from './schemas/events';
 export * from './schemas/insights';
+export * from './schemas/search';
 export * from './schemas/me';
 export * from './schemas/media';
 export * from './schemas/pages';

@@ -20,6 +20,8 @@ export interface RateLimits {
   refresh: RateLimitRule;
   /** Per user: starting uploads (each reserves storage and a multipart upload). */
   uploadInit: RateLimitRule;
+  /** Per user: searches (each embeds the query on the API's CPU). */
+  search: RateLimitRule;
 }
 
 export const DEFAULT_RATE_LIMITS: RateLimits = {
@@ -28,6 +30,7 @@ export const DEFAULT_RATE_LIMITS: RateLimits = {
   emailSend: { max: 3, windowMs: 60 * 60_000 },
   refresh: { max: 30, windowMs: 60_000 },
   uploadInit: { max: 60, windowMs: 60 * 60_000 },
+  search: { max: 60, windowMs: 60_000 },
 };
 
 /** Route config applying `rule`, counted per `key` (runs after authentication). */

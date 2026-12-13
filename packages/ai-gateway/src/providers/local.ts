@@ -1,8 +1,6 @@
 import { z } from 'zod';
 import type {
   AudioInput,
-  Embedder,
-  EmbedResult,
   GenerateRequest,
   GenerateResult,
   SpeechToText,
@@ -100,36 +98,5 @@ export class OllamaTextGenerator implements TextGenerator {
       tokensIn: body.prompt_eval_count ?? 0,
       tokensOut: body.eval_count ?? 0,
     };
-  }
-}
-
-const ollamaEmbedSchema = z.object({
-  embeddings: z.array(z.array(z.number())),
-  prompt_eval_count: z.number().optional(),
-});
-
-export class OllamaEmbedder implements Embedder {
-  readonly local = true;
-  readonly id: string;
-  readonly model: string;
-  private readonly baseUrl: string;
-  private readonly fetch: FetchLike;
-
-  constructor({ id, model, baseUrl, fetch: fetchFn = fetch }: LocalOptions) {
-    this.id = id;
-    this.model = model;
-    this.baseUrl = baseUrl.replace(/\/$/, '');
-    this.fetch = fetchFn;
-  }
-
-  async embed(texts: string[]): Promise<EmbedResult> {
-    const body = ollamaEmbedSchema.parse(
-      await callProvider(this.fetch, this.id, `${this.baseUrl}/api/embed`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ model: this.model, input: texts }),
-      }),
-    );
-    return { vectors: body.embeddings, tokensIn: body.prompt_eval_count ?? 0 };
   }
 }

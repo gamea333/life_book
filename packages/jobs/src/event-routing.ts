@@ -4,6 +4,9 @@ import { jobId } from './job-names';
 import type { JobRequest } from './job-queues';
 
 /** Text entries are analysed once typing has paused this long (docs/SPEC.md Section 15.3). */
+/** Indexing waits briefly so several `entry.analyzed` events for one entry run it once. */
+export const INDEX_DEBOUNCE_MS = 5_000;
+
 export const TEXT_ANALYSIS_DEBOUNCE_MS = 2 * 60_000;
 
 /**
@@ -50,9 +53,21 @@ export function jobsForEvent(event: OutboxEvent, eventId: number): JobRequest[] 
           },
         },
       ];
-    // Search indexing arrives with embeddings (phase 1.11). Deleted diaries and entries are
-    // removed by the purge_deleted schedule.
+    // The analysis stage ended (with or without an insight): index the entry for search. A
+    // short debounce folds announcements that arrive together (a batch, a retry) into one run.
     case 'entry.analyzed':
+      return [
+        {
+          name: 'embed_entry',
+          id: jobId('embed_entry', event.entryId, eventId),
+          data: { entryId: event.entryId, userId: event.userId },
+          debounce: {
+            key: jobId('embed_entry', event.entryId, 'debounce'),
+            delayMs: INDEX_DEBOUNCE_MS,
+          },
+        },
+      ];
+    // Deleted diaries and entries are removed by the purge_deleted schedule; search skips them.
     case 'entry.deleted':
     case 'diary.deleted':
     case 'entry.status_changed':

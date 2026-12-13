@@ -32,6 +32,15 @@ async function main() {
   process.once('SIGTERM', () => void shutdown('SIGTERM'));
 
   await app.listen({ port: config.PORT, host: config.HOST });
+  // Searches embed the query; load the model now rather than on the first search.
+  services.gateway.warmEmbedder().then(
+    () => {
+      logger.info('embedding model ready');
+    },
+    (err: unknown) => {
+      logger.warn({ err }, 'embedding model could not be loaded yet');
+    },
+  );
 }
 
 main().catch((error: unknown) => {

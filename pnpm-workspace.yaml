@@ -6,5 +6,7 @@ allowBuilds:
   esbuild: true
   lefthook: true
   msgpackr-extract: false
+  # CPU binaries ship in the package; the script only fetches optional CUDA files.
+  onnxruntime-node: false
   protobufjs: false
   ssh2: false

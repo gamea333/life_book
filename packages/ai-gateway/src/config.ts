@@ -18,7 +18,7 @@ export const PROVIDER_ADAPTERS = [
   'gemini_llm',
   'whisper_cpp',
   'ollama_llm',
-  'ollama_embed',
+  'onnx_embed',
 ] as const;
 
 const providerSchema = z.object({
@@ -109,8 +109,8 @@ export const DEFAULT_GATEWAY_CONFIG: GatewayConfig = {
     local_llm: { adapter: 'ollama_llm', model: 'llama3.1:8b', local: true, limits: {} },
     // Embeddings stay local (SPEC 15.2): diary text never goes to a provider for indexing.
     local_embed: {
-      adapter: 'ollama_embed',
-      model: 'multilingual-e5-small',
+      adapter: 'onnx_embed',
+      model: 'Xenova/multilingual-e5-small',
       local: true,
       limits: {},
     },
@@ -164,5 +164,13 @@ export const aiEnvSchema = z.object({
   LOCAL_WHISPER_URL: z.url().optional(),
   OLLAMA_URL: z.url().optional(),
   EMBEDDING_MODEL: z.string().optional(),
+  /**
+   * `local` runs the real embedding model in-process; `fake` uses hash vectors with no meaning.
+   * Local embeddings cost no AI budget, so they may run while `AI_MODE` is `fake`. Defaults to
+   * `local` in real mode and `fake` otherwise, so tests never download the model by accident.
+   */
+  EMBEDDING_MODE: z.enum(['fake', 'local']).optional(),
+  /** Where the embedding model is downloaded to and loaded from. */
+  EMBEDDING_CACHE_DIR: z.string().optional(),
 });
 export type AiEnv = z.infer<typeof aiEnvSchema>;
