@@ -19,6 +19,7 @@ One file per decision: `NNNN-short-title.md`, using the template below. ADRs are
 | [0013](0013-ask-your-diary.md)                     | Ask your diary: grounded answers on a small token budget                  | Accepted |
 | [0014](0014-session-auth.md)                       | Own session auth: short JWTs + rotating refresh-token families            | Accepted |
 | [0015](0015-web-autosave-local-drafts.md)          | Web autosave: local drafts first, explicit conflict choice                | Accepted |
+| [0016](0016-ask-follow-up-questions.md)            | Ask follow-ups: small-model rewrite, conversation context, free fallback  | Accepted |
 
 ## Template
 

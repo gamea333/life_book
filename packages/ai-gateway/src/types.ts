@@ -2,7 +2,7 @@ export const LANES = ['interactive', 'normal', 'background'] as const;
 /** Who is waiting: a person (interactive), a user-triggered job (normal), or a batch (background). */
 export type Lane = (typeof LANES)[number];
 
-export const PURPOSES = ['transcribe', 'analyze', 'rollup', 'ask', 'embed'] as const;
+export const PURPOSES = ['transcribe', 'analyze', 'rollup', 'ask', 'embed', 'rewrite'] as const;
 export type Purpose = (typeof PURPOSES)[number];
 
 /** Per-provider ceilings. Absent means unlimited (local providers). */

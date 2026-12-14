@@ -2,7 +2,7 @@
 ## Complete Project Specification, Architecture & Phased Build Plan
 
 > **Working name:** Lifebook (rename freely; search-replace `lifebook`).
-> **Version:** 1.15 — December 2026 (see Changelog at the end)
+> **Version:** 1.16 — December 2026 (see Changelog at the end)
 > **Goal:** A production-grade, privacy-first, AI-assisted multi-diary platform that is **web-first now**, **mobile-app (APK) ready by design**, runs on **₹0 / free tiers**, and is strong enough to showcase on a resume.
 
 ---
@@ -1947,6 +1947,7 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context → Decision �
 
 | Version | Date | Change |
 |---|---|---|
+| 1.16 | 2026-12-14 | Ask follow-ups (ADR 0016): the last two turns go to `ask@v2` as context; follow-ups are rewritten into standalone questions by `rewrite_question@v1` on a small model (new purpose `rewrite`: Groq `llama-3.1-8b-instant` → Gemini Flash-Lite → local), outside the user's Ask quota; when no model can rewrite, rules carry the previous topic and cited dates over ("after that", "before that", "tell me more"); `POST /ask` returns `interpretedAs`; migration 0008 adds `rewrite` to `ai_purpose`. |
 | 1.15 | 2026-12-14 | Ask your diary (ADR 0013): rule-based question intent (English and Hinglish) with the user's local date; keyword side ORs topic words; evidence = shared topic word or similarity ≥ 0.80 (replaces "< 2 relevant chunks"); `ask@v1` returns `found` so the model can decline; list answers and not-found replies make no model call; only AI-enabled diaries are read; answers cached in Redis encrypted, keyed by a per-user data version; `POST /ask` response adds `kind`, `grounded`, `matches`, `cached`; demo limit `DEMO_ASK_PER_IP_PER_DAY`; 429 `AI_QUOTA_EXCEEDED` now sends `Retry-After`; follow-ups reuse the conversation's scope but not its history. |
 | 1.14 | 2026-12-14 | Embeddings and search (ADR 0011): the embedding model runs in-process with ONNX Runtime (`onnx_embed` adapter replaces `ollama_embed`); `EMBEDDING_MODE` (`local`/`fake`) and `EMBEDDING_CACHE_DIR` settings; `entry.analyzed` is written whenever analysis ends (also without an insight and for diaries with AI off) and queues `embed_entry` with a 5-second debounce; chunks ~1,200 characters with ~200 overlap, heuristic summaries not indexed; chunk text encrypted (`CHUNK_FIELDS`); new failure code `INDEXING_FAILED` (voice/video only); `GET /search` returns one result per entry, adds `limit` and `degraded`, excludes deleted entries and locked diaries, uses HNSW iterative scans and is limited to 60 requests a minute per user. |
 | 1.13 | 2026-12-14 | Entry analysis (ADR 0010): insights record a `source_hash` so unchanged input is never re-analysed; text edits are debounced 2 minutes with a BullMQ de-duplication key; under 40 words a local heuristic insight is saved with no AI call; short same-day text entries (40–300 words) are batched up to 5 per call; input over ~6k tokens is condensed in ~3k-token parts with at most 8 calls per entry; template metrics are stored encrypted in the new `entry_insights.metrics_enc`; text entries stay `READY` (analysis does not fail them) while voice/video move `ANALYZING → EMBEDDING`; new event `entry.analyzed`; `ENTRY_FIELDS` and `INSIGHT_FIELDS` moved to `@lifebook/crypto`. |

@@ -1,6 +1,6 @@
 # 0013 — Ask your diary: grounded answers on a small token budget
 
-- Status: Accepted
+- Status: Accepted; follow-up questions superseded by 0016
 - Date: 2026-12-14
 
 ## Context
@@ -21,6 +21,6 @@
 ## Consequences
 
 - Ambiguous questions spend one call to learn there is no answer.
-- Follow-ups such as "and after that?" are not understood; history is kept for the user, not the model.
+- Follow-ups such as "and after that?" were not understood; ADR 0016 adds them.
 - Clarifying "this project" across diaries (scenario S7) is left to the client's scope selector.
 - The data version is computed per request (one small query); the cache cannot be warmed ahead for the demo account until demo data exists (DEMO-2).

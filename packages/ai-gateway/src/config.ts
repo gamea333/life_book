@@ -106,6 +106,13 @@ export const DEFAULT_GATEWAY_CONFIG: GatewayConfig = {
       local: false,
       limits: { rpm: 30, rpd: 1000, tpm: 12_000, tpd: 100_000 },
     },
+    // Small and fast, for tiny jobs such as rewriting an Ask follow-up (~300 tokens a call).
+    groq_small: {
+      adapter: 'groq_llm',
+      model: 'llama-3.1-8b-instant',
+      local: false,
+      limits: { rpm: 30, rpd: 14_400, tpm: 6_000, tpd: 500_000 },
+    },
     local_llm: { adapter: 'ollama_llm', model: 'llama3.1:8b', local: true, limits: {} },
     // Embeddings stay local (SPEC 15.2): diary text never goes to a provider for indexing.
     local_embed: {
@@ -121,6 +128,7 @@ export const DEFAULT_GATEWAY_CONFIG: GatewayConfig = {
     rollup: ['gemini_lite', 'groq_llm', 'local_llm'],
     ask: ['gemini_flash', 'groq_llm'],
     embed: ['local_embed'],
+    rewrite: ['groq_small', 'gemini_lite', 'local_llm'],
   },
   lanes: { interactive: 1, normal: 0.6, background: 0.3 },
   safetyMargin: 0.8,

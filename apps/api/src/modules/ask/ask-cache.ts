@@ -9,7 +9,10 @@ import { ASK_CACHE_FIELD } from './ask-fields';
 const { chunks, diaries, entries, entryInsights } = schema;
 
 /** What is cached of an answer: everything except where it is stored. */
-export type CachedAnswer = Omit<AskResponse, 'conversationId' | 'messageId' | 'cached'>;
+export type CachedAnswer = Omit<
+  AskResponse,
+  'conversationId' | 'messageId' | 'cached' | 'interpretedAs'
+>;
 
 export const ASK_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
 

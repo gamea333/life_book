@@ -52,6 +52,8 @@ export const askResponseSchema = z.object({
   grounded: z.boolean(),
   citations: z.array(citationSchema),
   matches: z.array(searchResultSchema),
+  /** For a follow-up: the standalone question it was read as ("What happened after 10 March?"). */
+  interpretedAs: z.string().nullable(),
   /** True when this answer was reused because nothing in the diaries changed since. */
   cached: z.boolean(),
 });

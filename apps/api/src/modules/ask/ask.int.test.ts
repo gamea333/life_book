@@ -346,3 +346,100 @@ describe('conversations', () => {
     expect(gone.statusCode).toBe(404);
   });
 });
+
+describe('follow-up questions', () => {
+  const rewriter = services.gateway.control('groq_small');
+  const rewriteModels = ['groq_small', 'gemini_lite', 'local_llm'].map((id) =>
+    services.gateway.control(id),
+  );
+
+  it('rewrites "and after that?" with the small model and answers from the next entry', async () => {
+    const me = await startupJourney();
+    const first = await me.ask('When did I first start the project?');
+    expect(first.citations[0]?.entryId).toBe(me.kickoff);
+
+    let rewritePrompt = '';
+    rewriter.answer = (request) => {
+      rewritePrompt = request.prompt;
+      return JSON.stringify({
+        question: 'What happened with the project after 10 March 2026?',
+        strategy: 'earliest',
+        from: '2026-03-11',
+        to: null,
+      });
+    };
+    let answerPrompt = '';
+    model.answer = (request) => {
+      answerPrompt = request.prompt;
+      return JSON.stringify({ answer: 'Next, on 2 May, the demo went well [1].', found: true });
+    };
+    try {
+      const rewrites = rewriter.calls;
+      const next = await me.ask('and after that?', { conversationId: first.conversationId });
+      expect(rewriter.calls).toBe(rewrites + 1);
+      expect(rewritePrompt).toContain('User: When did I first start the project?');
+      expect(next).toMatchObject({
+        kind: 'answer',
+        interpretedAs: 'What happened with the project after 10 March 2026?',
+      });
+      expect(next.citations[0]).toMatchObject({ entryId: me.demo, entryDate: '2026-05-02' });
+      // The answer model saw the conversation, without the old citation markers.
+      expect(answerPrompt).toContain('<conversation>');
+      expect(answerPrompt).toContain('User: When did I first start the project?');
+      expect(answerPrompt).not.toMatch(/Assistant: [^\n]*\[1\]/);
+    } finally {
+      rewriter.answer = undefined;
+      model.answer = undefined;
+    }
+  });
+
+  it('falls back to free rules when no rewriting model is available', async () => {
+    const me = await startupJourney();
+    const first = await me.ask('When did I first start the project?');
+    for (const control of rewriteModels) control.failAlways('rejected');
+    try {
+      const next = await me.ask('and after that?', { conversationId: first.conversationId });
+      expect(next).toMatchObject({ kind: 'answer', interpretedAs: null });
+      expect(next.citations[0]).toMatchObject({ entryId: me.demo, entryDate: '2026-05-02' });
+
+      const before = await me.ask('Tell me more', { conversationId: first.conversationId });
+      // "More" leaves out what the previous answer already showed.
+      expect(before.citations.map((c) => c.entryId)).not.toContain(me.demo);
+    } finally {
+      for (const control of rewriteModels) control.heal();
+    }
+  });
+
+  it('does not rewrite a question that stands on its own', async () => {
+    const me = await startupJourney();
+    const first = await me.ask('When did I first start the project?');
+    const rewrites = rewriter.calls;
+    const next = await me.ask('When was the project demo for investors?', {
+      conversationId: first.conversationId,
+    });
+    expect(rewriter.calls).toBe(rewrites);
+    expect(next.interpretedAs).toBeNull();
+  });
+
+  it('caches a rewritten follow-up like any question', async () => {
+    const me = await startupJourney();
+    rewriter.answer = () =>
+      JSON.stringify({
+        question: 'When did the project launch?',
+        strategy: null,
+        from: null,
+        to: null,
+      });
+    try {
+      const a = await me.ask('When did I first start the project?');
+      await me.ask('and when did it launch?', { conversationId: a.conversationId });
+      const calls = model.calls;
+      const b = await me.ask('When did I first start the project?');
+      const again = await me.ask('and when did it launch?', { conversationId: b.conversationId });
+      expect(again.cached).toBe(true);
+      expect(model.calls).toBe(calls);
+    } finally {
+      rewriter.answer = undefined;
+    }
+  });
+});

@@ -7,6 +7,7 @@ import {
   type ConversationResponse,
 } from '@lifebook/shared';
 import { asc, desc, eq } from 'drizzle-orm';
+import type { Turn } from './follow-up';
 import { CONVERSATION_FIELDS, MESSAGE_FIELDS } from './ask-fields';
 
 const { conversations, messages } = schema;
@@ -24,6 +25,47 @@ export async function loadConversation(
     .where(eq(conversations.id, id));
   if (!row) throw notFound();
   return row;
+}
+
+/**
+ * The last `count` question-and-answer pairs of a conversation, oldest first, decrypted: what a
+ * follow-up question may refer to.
+ */
+export async function recentTurns(
+  tx: Transaction,
+  cipher: UserCipher,
+  conversationId: string,
+  count = 2,
+): Promise<Turn[]> {
+  const rows = await tx
+    .select()
+    .from(messages)
+    .where(eq(messages.conversationId, conversationId))
+    .orderBy(desc(messages.createdAt))
+    .limit(count * 2);
+  const ordered = rows.reverse();
+  const turns: Turn[] = [];
+  for (let i = 0; i + 1 < ordered.length; i += 1) {
+    const [asked, answered] = [ordered[i], ordered[i + 1]];
+    if (asked?.role !== 'user' || answered?.role !== 'assistant') continue;
+    turns.push({
+      question: cipher.decrypt(
+        MESSAGE_FIELDS.content,
+        asked.id,
+        asked.contentEnc,
+        asked.keyVersion,
+      ),
+      answer: cipher.decrypt(
+        MESSAGE_FIELDS.content,
+        answered.id,
+        answered.contentEnc,
+        answered.keyVersion,
+      ),
+      citations: answered.citations.map((c) => ({ ...c, startSec: c.startSec ?? null })),
+    });
+    i += 1;
+  }
+  return turns;
 }
 
 /** Starts a conversation titled after its first question. */

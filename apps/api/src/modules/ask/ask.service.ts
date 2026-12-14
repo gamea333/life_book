@@ -1,12 +1,18 @@
-import { AiQuotaExceededError, nextUtcMidnight, type AiGateway } from '@lifebook/ai-gateway';
+import {
+  AiQuotaExceededError,
+  DeferredError,
+  nextUtcMidnight,
+  type AiGateway,
+} from '@lifebook/ai-gateway';
 import { INSIGHT_FIELDS, type UserCipher } from '@lifebook/crypto';
 import { schema, withUser, type Database, type Transaction } from '@lifebook/db';
-import type {
-  AskRequest,
-  AskResponse,
-  AskScopeInput,
-  CitationRef,
-  SearchResult,
+import {
+  AppError,
+  type AskRequest,
+  type AskResponse,
+  type AskScopeInput,
+  type CitationRef,
+  type SearchResult,
 } from '@lifebook/shared';
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
@@ -24,8 +30,15 @@ import { makeSnippet } from '../search/snippet';
 import { AskCache, dataVersion, type CachedAnswer } from './ask-cache';
 import { askPrompt, type AskSource } from './ask-prompt';
 import { validateCitations } from './citations';
-import { createConversation, loadConversation, recordExchange } from './conversations.service';
+import {
+  createConversation,
+  loadConversation,
+  recentTurns,
+  recordExchange,
+} from './conversations.service';
+import { carryOver, isFollowUp, type Turn } from './follow-up';
 import { parseQuestionIntent, type AskStrategy, type DateRange } from './question-intent';
+import { rewriteQuestionPrompt, type HistoryTurn } from './rewrite-prompt';
 import { topicWords } from './topic-words';
 
 const { diaries, entries, entryInsights, users } = schema;
@@ -103,17 +116,25 @@ export async function ask(
       timezone: user?.timezone ?? 'UTC',
       isDemo: user?.isDemo ?? false,
       conversation,
+      turns: conversation ? await recentTurns(tx, cipher, conversation.id) : [],
       version: await dataVersion(tx),
     };
   });
 
   const scope: AskScopeInput = request.scope ?? context.conversation?.scope ?? {};
   const today = localDate(now, context.timezone);
-  const intent = parseQuestionIntent(question, today);
-  const range = intersect(scope, intent.range);
+  const history = context.turns.map(historyTurn);
+  const resolved = await resolveQuestion(deps, userId, question, context.turns, history, today);
+  const range = intersect(scope, resolved.range);
   const cacheKey = AskCache.key(userId, {
     prompt: `${askPrompt.id}@${askPrompt.version}`,
-    question: normalise(question),
+    search: normalise(resolved.searchQuestion),
+    asked: normalise(resolved.modelQuestion),
+    strategy: resolved.strategy,
+    range: resolved.range,
+    exclude: resolved.excludeEntryIds,
+    // A follow-up the model did not rewrite only makes sense with its conversation.
+    history: resolved.interpretedAs ? null : history,
     scope,
     today,
     version: context.version,
@@ -126,9 +147,12 @@ export async function ask(
       range === 'empty'
         ? notFound([])
         : await answerFresh(deps, asker, cipher, {
-            question,
+            searchQuestion: resolved.searchQuestion,
+            modelQuestion: resolved.modelQuestion,
+            history,
+            excludeEntryIds: resolved.excludeEntryIds,
             today,
-            strategy: intent.strategy,
+            strategy: resolved.strategy,
             scope: { diaryIds: scope.diaryIds, from: range?.from, to: range?.to, aiOnly: true },
             isDemo: context.isDemo,
             now,
@@ -145,11 +169,107 @@ export async function ask(
     });
     return { conversationId, messageId };
   });
-  return { ...stored, ...answer, cached };
+  return { ...stored, ...answer, interpretedAs: resolved.interpretedAs, cached };
+}
+
+/** How a question will be searched and asked, after reading it against the conversation. */
+interface ResolvedQuestion {
+  /** Text for keyword and vector search. */
+  searchQuestion: string;
+  /** The question the answer model sees. */
+  modelQuestion: string;
+  strategy: AskStrategy;
+  range: DateRange | null;
+  excludeEntryIds: string[];
+  /** The standalone question a follow-up was rewritten to, shown to the user; else null. */
+  interpretedAs: string | null;
+}
+
+/**
+ * A new question is read by the rules. A follow-up is rewritten into a standalone question by a
+ * small model; if that model is unavailable (no consent, budget spent, outage), the free rules
+ * carry the previous topic and dates over instead.
+ */
+async function resolveQuestion(
+  deps: AskDeps,
+  userId: string,
+  question: string,
+  turns: Turn[],
+  history: HistoryTurn[],
+  today: string,
+): Promise<ResolvedQuestion> {
+  const last = turns.at(-1);
+  if (!last || !isFollowUp(question)) {
+    const intent = parseQuestionIntent(question, today);
+    return {
+      searchQuestion: question,
+      modelQuestion: question,
+      strategy: intent.strategy,
+      range: intent.range,
+      excludeEntryIds: [],
+      interpretedAs: null,
+    };
+  }
+
+  try {
+    const rewrite = await deps.gateway.run(
+      rewriteQuestionPrompt,
+      { today, history, question },
+      { userId, lane: 'interactive' },
+    );
+    const intent = parseQuestionIntent(rewrite.question, today);
+    const range =
+      rewrite.from || rewrite.to
+        ? { from: rewrite.from ?? OPEN_FROM, to: rewrite.to ?? OPEN_TO }
+        : intent.range;
+    return {
+      searchQuestion: rewrite.question,
+      modelQuestion: rewrite.question,
+      strategy: rewrite.strategy ?? intent.strategy,
+      range,
+      excludeEntryIds: [],
+      interpretedAs: rewrite.question,
+    };
+  } catch (error) {
+    if (!(error instanceof AppError || error instanceof DeferredError)) throw error;
+  }
+
+  const carried = carryOver(question, last);
+  const intent = parseQuestionIntent(carried.question, today);
+  return {
+    searchQuestion: carried.question,
+    // The answer model sees the conversation, so it can read the original question itself.
+    modelQuestion: question,
+    strategy: carried.strategy ?? intent.strategy,
+    range:
+      carried.from || carried.to
+        ? { from: carried.from ?? OPEN_FROM, to: carried.to ?? OPEN_TO }
+        : intent.range,
+    excludeEntryIds: carried.excludeEntryIds ?? [],
+    interpretedAs: null,
+  };
+}
+
+const OPEN_FROM = '0001-01-01';
+const OPEN_TO = '9999-12-31';
+/** Longest piece of an earlier answer kept as context (~100 tokens). */
+const HISTORY_ANSWER_CHARS = 400;
+
+/** An earlier turn as context: citation markers removed (they named other sources), trimmed. */
+function historyTurn(turn: Turn): HistoryTurn {
+  const answer = turn.answer.replace(/\s*\[\d+(?:\s*,\s*\d+)*\]/g, '').trim();
+  return {
+    question: turn.question,
+    answer:
+      answer.length > HISTORY_ANSWER_CHARS ? `${answer.slice(0, HISTORY_ANSWER_CHARS)}…` : answer,
+  };
 }
 
 interface FreshInput {
-  question: string;
+  searchQuestion: string;
+  modelQuestion: string;
+  history: HistoryTurn[];
+  excludeEntryIds: string[];
   today: string;
   strategy: AskStrategy;
   scope: RetrievalScope;
@@ -163,7 +283,7 @@ async function answerFresh(
   cipher: UserCipher,
   input: FreshInput,
 ): Promise<CachedAnswer> {
-  const { question, strategy } = input;
+  const { searchQuestion: question, strategy } = input;
   const vector =
     strategy === 'happiest' || strategy === 'saddest'
       ? null
@@ -175,7 +295,10 @@ async function answerFresh(
       const evidence = await moodEvidence(tx, cipher, input.scope, strategy);
       return { evidence, matches: [], evidenceHits: none };
     }
-    const found = await candidates(tx, vector, question, input.scope);
+    const found = withoutEntries(
+      await candidates(tx, vector, question, input.scope),
+      input.excludeEntryIds,
+    );
     if (strategy === 'list') {
       const matches = await listMatches(tx, cipher, question, found);
       return { evidence: [], matches, evidenceHits: none };
@@ -208,7 +331,13 @@ async function answerFresh(
   }));
   const { answer: raw, found } = await deps.gateway.run(
     askPrompt,
-    { question, strategy, today: input.today, sources },
+    {
+      question: input.modelQuestion,
+      strategy,
+      today: input.today,
+      sources,
+      history: input.history,
+    },
     { userId: asker.userId, lane: 'interactive', quota: { action: 'ask' } },
   );
   // The sources were near the question but did not answer it: show them as the closest matches.
@@ -238,6 +367,16 @@ async function answerFresh(
 
 function notFound(matches: SearchResult[]): CachedAnswer {
   return { kind: 'not_found', answer: NOT_FOUND_ANSWER, grounded: false, citations: [], matches };
+}
+
+/** Drops entries already shown ("tell me more"). */
+function withoutEntries(found: Candidates, excluded: string[]): Candidates {
+  if (excluded.length === 0) return found;
+  const skip = new Set(excluded);
+  return {
+    all: found.all.filter((hit) => !skip.has(hit.entryId)),
+    relevant: found.relevant.filter((hit) => !skip.has(hit.entryId)),
+  };
 }
 
 interface Candidates {

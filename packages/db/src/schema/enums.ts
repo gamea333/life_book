@@ -50,6 +50,14 @@ export const uploadStatus = pgEnum('upload_status', [
 export const chunkSource = pgEnum('chunk_source', ['text', 'transcript', 'summary']);
 export const summaryPeriod = pgEnum('summary_period', ['day', 'week', 'month']);
 export const messageRole = pgEnum('message_role', ['user', 'assistant']);
-export const aiPurpose = pgEnum('ai_purpose', ['transcribe', 'analyze', 'rollup', 'ask', 'embed']);
+export const aiPurpose = pgEnum('ai_purpose', [
+  'transcribe',
+  'analyze',
+  'rollup',
+  'ask',
+  'embed',
+  // Turning an Ask follow-up into a standalone question (small model).
+  'rewrite',
+]);
 export const auditActor = pgEnum('audit_actor', ['user', 'system', 'worker']);
 export const syncOp = pgEnum('sync_op', ['upsert', 'delete']);
