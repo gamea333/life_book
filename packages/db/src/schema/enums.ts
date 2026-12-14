@@ -60,4 +60,6 @@ export const aiPurpose = pgEnum('ai_purpose', [
   'rewrite',
 ]);
 export const auditActor = pgEnum('audit_actor', ['user', 'system', 'worker']);
+/** Account exports (PRIV-2): built by `export_account`, downloadable for 24 hours. */
+export const exportStatus = pgEnum('export_status', ['pending', 'ready', 'failed', 'expired']);
 export const syncOp = pgEnum('sync_op', ['upsert', 'delete']);

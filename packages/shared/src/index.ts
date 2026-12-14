@@ -5,6 +5,7 @@ export * from './entries/entry-status';
 export * from './errors/error-codes';
 export * from './errors/problem';
 export * from './media/media-limits';
+export * from './schemas/account';
 export * from './schemas/ai';
 export * from './schemas/auth';
 export * from './schemas/common';

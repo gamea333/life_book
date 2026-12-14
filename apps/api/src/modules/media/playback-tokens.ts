@@ -3,8 +3,9 @@ import { AppError } from '@lifebook/shared';
 import { errors, jwtVerify, SignJWT } from 'jose';
 
 const ISSUER = 'lifebook';
-/** A different audience from access tokens: one can never be used as the other. */
-const AUDIENCE = 'lifebook-media';
+/** Audiences differ from access tokens' (and each other's): one can never be used as another. */
+export const MEDIA_AUDIENCE = 'lifebook-media';
+export const EXPORT_AUDIENCE = 'lifebook-export';
 const ALGORITHM = 'EdDSA';
 
 export const PLAYBACK_TOKEN_TTL_SECONDS = 5 * 60;
@@ -15,15 +16,18 @@ export interface PlaybackClaims {
 }
 
 /**
- * Short-lived tokens that let a `<video>` or `<audio>` tag stream one media file, since those
- * cannot send an Authorization header (docs/SPEC.md Section 12.4). Signed with the same
- * Ed25519 key as access tokens.
+ * Short-lived tokens that let a `<video>` or `<audio>` tag stream one media file, or a download
+ * link fetch one export, since those cannot send an Authorization header (docs/SPEC.md Section
+ * 12.4). Signed with the same Ed25519 key as access tokens; the audience says which kind it is.
  */
 export class PlaybackTokens {
   readonly #privateKey: KeyObject;
   readonly #publicKey: KeyObject;
 
-  constructor(privateKeyPem: string) {
+  constructor(
+    privateKeyPem: string,
+    private readonly audience: string = MEDIA_AUDIENCE,
+  ) {
     this.#privateKey = createPrivateKey(privateKeyPem);
     this.#publicKey = createPublicKey(this.#privateKey);
   }
@@ -38,7 +42,7 @@ export class PlaybackTokens {
       .setProtectedHeader({ alg: ALGORITHM, typ: 'JWT' })
       .setSubject(userId)
       .setIssuer(ISSUER)
-      .setAudience(AUDIENCE)
+      .setAudience(this.audience)
       .setIssuedAt(now)
       .setExpirationTime(exp)
       .sign(this.#privateKey);
@@ -50,7 +54,7 @@ export class PlaybackTokens {
     try {
       const { payload } = await jwtVerify(token, this.#publicKey, {
         issuer: ISSUER,
-        audience: AUDIENCE,
+        audience: this.audience,
         algorithms: [ALGORITHM],
       });
       if (typeof payload.sub !== 'string' || typeof payload.aid !== 'string') {

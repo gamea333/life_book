@@ -7,6 +7,9 @@ import { ConfigError } from '@lifebook/shared';
 import { ObjectStore } from '@lifebook/storage';
 import { Redis } from 'ioredis';
 import { loadWorkerConfig } from './config';
+import { DeleteAccountProcessor } from './jobs/account/delete-account';
+import { ExpireExportsProcessor } from './jobs/account/expire-exports';
+import { ExportAccountProcessor } from './jobs/account/export-account';
 import { AnalyzeEntryProcessor } from './jobs/analyze-entry/analyze-entry';
 import { EmbedEntryProcessor } from './jobs/embed-entry/embed-entry';
 import { ExpireUploadsProcessor } from './jobs/expire-uploads';
@@ -102,7 +105,10 @@ async function main() {
       }),
       new AnalyzeEntryProcessor(deps, { keys: keyService, gateway }),
       new EmbedEntryProcessor(deps, { keys: keyService, gateway }),
-      new PurgeDeletedProcessor(deps),
+      new PurgeDeletedProcessor(deps, store),
+      new ExportAccountProcessor(deps, { store, keys: keyService }),
+      new DeleteAccountProcessor(deps, store),
+      new ExpireExportsProcessor(deps, store),
       new ExpireUploadsProcessor(deps, store),
       new ReapStuckProcessor(deps, queues),
       new ScheduleRollupsProcessor(deps, queues),

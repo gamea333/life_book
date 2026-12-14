@@ -2,7 +2,7 @@
 ## Complete Project Specification, Architecture & Phased Build Plan
 
 > **Working name:** Lifebook (rename freely; search-replace `lifebook`).
-> **Version:** 1.18 — December 2026 (see Changelog at the end)
+> **Version:** 1.19 — December 2026 (see Changelog at the end)
 > **Goal:** A production-grade, privacy-first, AI-assisted multi-diary platform that is **web-first now**, **mobile-app (APK) ready by design**, runs on **₹0 / free tiers**, and is strong enough to showcase on a resume.
 
 ---
@@ -818,7 +818,7 @@ CREATE POLICY entries_owner ON entries
 | PATCH | /diaries/{id} | partial update, version |
 | POST | /diaries/{id}/archive · /unarchive | |
 | DELETE | /diaries/{id} | soft delete |
-| POST | /diaries/{id}/lock | set client-side lock params (one-way) |
+| POST | /diaries/{id}/lock | Argon2id params + verifier from the client (one-way; diaries without entries only; AI off) |
 | PUT | /diaries/reorder | ordered ids |
 
 ### 12.3 Entries & day pages
@@ -832,6 +832,7 @@ CREATE POLICY entries_owner ON entries
 | GET | /entries/{id}/transcript | decrypted transcript with segments |
 | PATCH | /entries/{id} | move diary/date, edit note/title, version |
 | PATCH | /entries/{id}/transcript | manual corrections |
+| PUT | /entries/{id}/locked | locked diaries: client-sealed `lockedContent`, stored as is, status LOCKED, no pipeline |
 | POST | /entries/{id}/reanalyze | 202 {status, remaining}; charges `reanalyze` (5/day); voice/video go READY → ANALYZING |
 | POST | /entries/{id}/retry | FAILED only; 202 {status, step}; resumes at the first step whose output is missing |
 | DELETE | /entries/{id} | soft delete → purge job |
@@ -863,10 +864,11 @@ CREATE POLICY entries_owner ON entries
 |---|---|---|
 | GET | /sync?cursor=&limit= | change feed incl. tombstones → newCursor |
 | GET | /events | SSE stream: entry.status_changed, entry.ready, summary.ready, export.ready |
-| GET/PATCH | /settings | ai_consent, per-diary ai, reminder time, theme defaults |
-| POST | /account/export | → job; email + SSE when ready; link valid 24h |
-| GET | /account/exports/{id} | status / download URL |
-| POST | /account/delete | password re-auth → crypto-shred + purge |
+| GET/PATCH | /settings | `aiConsent` (audited); per-diary AI is on the diary |
+| POST | /account/export | 202; one pending export per user; SSE `export.ready` when built; ZIP kept 24h |
+| GET | /account/exports · /account/exports/{id} | recent exports / one export's status |
+| GET | /account/exports/{id}/token · /file?t= | 5-min download token; decrypted ZIP download |
+| POST | /account/delete | password re-auth (wrong → 403) → sessions revoked, key destroyed, purge job |
 | GET | /healthz · /readyz | liveness / readiness (DB, Redis) |
 | GET | /metrics | Prometheus (internal only) |
 
@@ -1479,9 +1481,9 @@ Phase 7  v2 features ......................... ongoing
 - `delete_account`: re-auth, revoke sessions, delete `user_keys` (crypto-shred), mark user `deleting`, background purge rows + objects, final audit record (no PII).
 - Locked diary endpoints (store KDF params; accept opaque ciphertext entries; skip pipeline).
 **Done-when**
-- [ ] Export ZIP opens and contains all entries/transcripts/summaries/media for a seeded user.
-- [ ] After delete: DEK gone immediately → decrypt attempts fail; after purge job, zero rows/objects for user.
-- [ ] Locked diary entry stored as opaque blob; server never invokes pipeline (test).
+- [x] Export ZIP opens and contains all entries/transcripts/summaries/media for a seeded user.
+- [x] After delete: DEK gone immediately → decrypt attempts fail; after purge job, zero rows/objects for user.
+- [x] Locked diary entry stored as opaque blob; server never invokes pipeline (test).
 
 #### 1.16 Backend hardening & performance
 **Goal:** Production-ready backend.
@@ -1948,6 +1950,7 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context → Decision �
 
 | Version | Date | Change |
 |---|---|---|
+| 1.19 | 2026-12-14 | Account lifecycle and locked diaries (ADR 0019): `GET/PATCH /settings` (audited AI consent); `exports` table (migration 0010) and `POST /account/export`, `GET /account/exports[/{id}[/token\|/file]]`, ZIP stored encrypted for 24h, jobs `export_account` and `expire_exports`, live event `export.ready`; `POST /account/delete` (403 on a wrong password) revokes sessions and deletes the DEK at once, `delete_account` removes rows and objects and clears audit IPs; `POST /diaries/{id}/lock` stores Argon2id params and a verifier (empty diaries only, one-way, AI off); `PUT /entries/{id}/locked` stores client-sealed `lockedContent` with status LOCKED and no pipeline; locked diaries hold text entries only for now. |
 | 1.18 | 2026-12-14 | Web recording and entry detail (ADR 0018): `GET /entries/{id}/insight`; entry responses carry `failureCode`; `POST /entries/{id}/retry` resumes at the first missing step (event `entry.retry_requested`); `POST /entries/{id}/reanalyze` charges the `reanalyze` quota and marks the insight stale (event `entry.reanalyze_requested`); the web app reads `GET /events` with fetch (`readEventStream`) and opens entry detail from `?entry=&t=`; browsers upload parts straight to storage, so `pnpm storage:setup` accepts `STORAGE_EXTRA_ORIGINS`. |
 | 1.17 | 2026-12-14 | Summaries and scheduler (ADR 0017): `schedule_rollups` every 15 min calls SECURITY DEFINER `due_rollups()` (migration 0009); days are due after local 02:00, weeks (Monday–Sunday) after local Monday 03:00 once all their days are summarised; later changes are rebuilt the next local night only; 14-day automatic lookback; one-entry days and one-day weeks need no AI call; mood and trend computed in code; summary content is JSON (`summaryContentSchema`, `SUMMARY_FIELDS`) and the day page returns it structured; entry changes also mark the week stale; `GET /summaries`; `POST /summaries/regenerate` returns 202 with the remaining quota; events `summary.regenerate_requested` and live `summary.ready`. Demo reset and backup trigger wait for Phase 4 and 3.4; all-diaries summaries are not built yet. |
 | 1.16 | 2026-12-14 | Ask follow-ups (ADR 0016): the last two turns go to `ask@v2` as context; follow-ups are rewritten into standalone questions by `rewrite_question@v1` on a small model (new purpose `rewrite`: Groq `llama-3.1-8b-instant` → Gemini Flash-Lite → local), outside the user's Ask quota; when no model can rewrite, rules carry the previous topic and cited dates over ("after that", "before that", "tell me more"); `POST /ask` returns `interpretedAs`; migration 0008 adds `rewrite` to `ai_purpose`. |

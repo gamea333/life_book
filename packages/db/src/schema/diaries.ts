@@ -47,6 +47,8 @@ export const diaries = pgTable(
     locked: boolean().notNull().default(false),
     lockSalt: bytea(),
     lockKdfParams: jsonb().$type<LockKdfParams>(),
+    /** A known value sealed with the diary key, so a client can tell a wrong passphrase at once. */
+    lockVerifier: bytea(),
     keyVersion: keyVersion(),
     version: integer().notNull().default(1),
     archivedAt: timestamp({ withTimezone: true }),
@@ -76,6 +78,11 @@ export const entries = pgTable(
     /** Tiptap JSON document, encrypted. */
     contentEnc: bytea(),
     noteEnc: bytea(),
+    /**
+     * Locked diaries only: the entry (title and content) sealed on the client with the diary key
+     * (docs/SPEC.md Section 14.7). The server cannot read it and runs no pipeline on it.
+     */
+    lockedContent: bytea(),
     status: entryStatus().notNull().default('DRAFT'),
     failureCode: text(),
     failureDetail: text(),

@@ -118,6 +118,40 @@ export const reorderDiariesRequestSchema = z.object({
 });
 export type ReorderDiariesRequest = z.infer<typeof reorderDiariesRequestSchema>;
 
+/** Standard base64 of at most `maxBytes` bytes. */
+export const base64Bytes = (minBytes: number, maxBytes: number) =>
+  z.base64().refine(
+    (value) => {
+      const bytes = Math.floor((value.length * 3) / 4) - (value.match(/=+$/)?.[0].length ?? 0);
+      return bytes >= minBytes && bytes <= maxBytes;
+    },
+    `Must be ${String(minBytes)} to ${String(maxBytes)} bytes`,
+  );
+
+/**
+ * Client-side lock of a diary (docs/SPEC.md Section 14.7): Argon2id parameters and a verifier
+ * sealed with the derived key. The passphrase and the key never reach the server.
+ */
+export const diaryLockSchema = z.object({
+  algorithm: z.literal('argon2id'),
+  /** 16 random bytes, base64. */
+  salt: base64Bytes(16, 16),
+  opsLimit: z.number().int().min(2).max(10),
+  /** Bytes of memory for Argon2id: 16 MiB to 1 GiB. */
+  memLimit: z
+    .number()
+    .int()
+    .min(16 * 1024 * 1024)
+    .max(1024 * 1024 * 1024),
+  /** A known value sealed with the diary key, base64; lets a client spot a wrong passphrase. */
+  verifier: base64Bytes(17, 256),
+});
+export type DiaryLock = z.infer<typeof diaryLockSchema>;
+
+/** One-way: a locked diary cannot be unlocked, and only a diary without entries can be locked. */
+export const lockDiaryRequestSchema = diaryLockSchema.extend({ version: versionSchema });
+export type LockDiaryRequest = z.infer<typeof lockDiaryRequestSchema>;
+
 export const diaryResponseSchema = z.object({
   id: z.uuid(),
   name: z.string(),
@@ -128,6 +162,8 @@ export const diaryResponseSchema = z.object({
   sortOrder: z.number().int(),
   aiEnabled: z.boolean(),
   locked: z.boolean(),
+  /** KDF parameters and verifier of a locked diary; null otherwise. */
+  lock: diaryLockSchema.nullable(),
   archived: z.boolean(),
   archivedAt: z.iso.datetime().nullable(),
   version: z.number().int(),

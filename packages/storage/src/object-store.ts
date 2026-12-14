@@ -6,6 +6,7 @@ import {
   GetObjectCommand,
   HeadBucketCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   ListPartsCommand,
   S3Client,
   S3ServiceException,
@@ -196,6 +197,32 @@ export class ObjectStore {
   /** Idempotent. */
   async deleteObject(key: string): Promise<void> {
     await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+  }
+
+  /** Keys of every object under `prefix`, page by page. */
+  async *listKeys(prefix: string): AsyncGenerator<string> {
+    let token: string | undefined;
+    do {
+      const page = await this.client.send(
+        new ListObjectsV2Command({ Bucket: this.bucket, Prefix: prefix, ContinuationToken: token }),
+      );
+      for (const object of page.Contents ?? []) if (object.Key) yield object.Key;
+      token = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (token);
+  }
+
+  /** Deletes every object under `prefix`. Idempotent; returns how many were deleted. */
+  async deletePrefix(prefix: string): Promise<number> {
+    if (!prefix.endsWith('/')) throw new Error('A prefix to delete must end with /');
+    let deleted = 0;
+    // Collected first: deleting while listing can skip keys on some stores.
+    const keys: string[] = [];
+    for await (const key of this.listKeys(prefix)) keys.push(key);
+    for (const key of keys) {
+      await this.deleteObject(key);
+      deleted++;
+    }
+    return deleted;
   }
 
   /** Readiness: the bucket exists and the credentials work. */

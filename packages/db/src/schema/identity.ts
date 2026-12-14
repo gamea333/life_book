@@ -7,10 +7,18 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import { bytea, citext, createdAt, id, updatedAt } from './columns';
-import { devicePlatform, emailTokenPurpose, oauthProvider, userStatus } from './enums';
+import {
+  devicePlatform,
+  emailTokenPurpose,
+  exportStatus,
+  oauthProvider,
+  userStatus,
+} from './enums';
 
 export const users = pgTable('users', {
   id: id(),
@@ -121,3 +129,31 @@ export const userKeys = pgTable('user_keys', {
   createdAt: createdAt(),
   rotatedAt: timestamp({ withTimezone: true }),
 });
+
+/**
+ * Account exports (PRIV-2). The ZIP is stored encrypted under `exports/` and deleted 24 hours
+ * after it is ready; one export at a time is built per user (scenario P5).
+ */
+export const exports = pgTable(
+  'exports',
+  {
+    id: id(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    status: exportStatus().notNull().default('pending'),
+    storageKey: text(),
+    /** Size of the ZIP the user downloads (plaintext). */
+    sizeBytes: bigint({ mode: 'number' }),
+    completedAt: timestamp({ withTimezone: true }),
+    expiresAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index().on(t.userId, t.createdAt),
+    uniqueIndex('exports_one_pending_per_user')
+      .on(t.userId)
+      .where(sql`${t.status} = 'pending'`),
+    index().on(t.status, t.expiresAt),
+  ],
+);

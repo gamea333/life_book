@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { tiptapDocSchema } from '../content/tiptap';
+import { base64Bytes } from './diaries';
 
 export const entryTypeSchema = z.enum(['text', 'audio', 'video', 'image']);
 export type EntryType = z.infer<typeof entryTypeSchema>;
@@ -39,6 +40,21 @@ export const putEntryRequestSchema = z.object({
 });
 export type PutEntryRequest = z.infer<typeof putEntryRequestSchema>;
 
+/**
+ * Create-or-update an entry of a locked diary (docs/SPEC.md Section 14.7). `lockedContent` is the
+ * title and content sealed on the client with the diary key; the server stores it as is.
+ */
+export const putLockedEntryRequestSchema = z.object({
+  diaryId: z.uuid(),
+  entryDate: localDateSchema,
+  recordedAt: z.iso.datetime({ offset: true }),
+  tzOffsetMinutes: z.number().int().min(-840).max(840),
+  /** base64; room for the largest text entry plus encryption overhead. */
+  lockedContent: base64Bytes(1, 256 * 1024),
+  version: versionSchema.optional(),
+});
+export type PutLockedEntryRequest = z.infer<typeof putLockedEntryRequestSchema>;
+
 /** Move to another diary or date, or edit title or note (ENT-9). */
 export const patchEntryRequestSchema = z
   .object({
@@ -64,6 +80,8 @@ export const entryResponseSchema = z.object({
   title: z.string().nullable(),
   content: tiptapDocSchema.nullable(),
   note: z.string().nullable(),
+  /** Entries of locked diaries: the client-sealed title and content, base64. */
+  lockedContent: z.string().nullable(),
   wordCount: z.number().int().nullable(),
   durationSeconds: z.number().int().nullable(),
   version: z.number().int(),

@@ -7,13 +7,14 @@ import {
   entryResponseSchema,
   patchEntryRequestSchema,
   putEntryRequestSchema,
+  putLockedEntryRequestSchema,
 } from '@lifebook/shared';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { authOf } from '../../plugins/authenticate';
 import { idempotencyPlugin } from '../../plugins/idempotency';
-import { deleteEntry, getEntry, patchEntry, putTextEntry } from './entries.service';
+import { deleteEntry, getEntry, patchEntry, putLockedEntry, putTextEntry } from './entries.service';
 
 export interface EntriesRoutesOptions {
   db: Database;
@@ -65,6 +66,30 @@ export const entriesRoutes: FastifyPluginAsyncZod<EntriesRoutesOptions> = async 
       const cipher = await userCipher(keyService, userId);
       return withUser(db, userId, (tx) =>
         putTextEntry(tx, cipher, userId, request.params.id, request.body, new Date()),
+      );
+    },
+  );
+
+  app.put(
+    '/entries/:id/locked',
+    {
+      schema: {
+        ...common,
+        summary: 'Create or update an entry of a locked diary (client-encrypted)',
+        description:
+          '`lockedContent` is the title and content sealed on the client with the diary key; ' +
+          'the server stores it as is. The entry is `LOCKED`: it is never transcribed, ' +
+          'analysed, indexed or summarised, and cannot move to another diary.',
+        params,
+        body: putLockedEntryRequestSchema,
+        response: { 200: entryResponseSchema },
+      },
+    },
+    async (request) => {
+      const { userId } = authOf(request);
+      const cipher = await userCipher(keyService, userId);
+      return withUser(db, userId, (tx) =>
+        putLockedEntry(tx, cipher, userId, request.params.id, request.body, new Date()),
       );
     },
   );

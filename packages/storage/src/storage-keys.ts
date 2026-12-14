@@ -10,4 +10,7 @@ export const STORAGE_PREFIXES = ['inbox/', 'media/', 'exports/', 'backups/'] as 
 export const storageKeys = {
   inbox: (userId: string, uploadId: string) => `inbox/${userId}/${uploadId}`,
   media: (userId: string, entryId: string, name: string) => `media/${userId}/${entryId}/${name}`,
+  export: (userId: string, exportId: string) => `exports/${userId}/${exportId}.zip.enc`,
+  /** Every prefix that holds one user's objects, for account deletion (PRIV-3). */
+  userPrefixes: (userId: string) => [`inbox/${userId}/`, `media/${userId}/`, `exports/${userId}/`],
 };

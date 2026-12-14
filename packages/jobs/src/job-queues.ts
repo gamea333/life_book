@@ -3,6 +3,8 @@ import { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
 import {
   JOB_QUEUES,
+  type AccountJobData,
+  type AccountJobName,
   type EntryJobData,
   type EntryJobName,
   type JobName,
@@ -36,6 +38,7 @@ export interface Debounce {
 export type JobRequest =
   | { name: EntryJobName; id: string; data: EntryJobData; delayMs?: number; debounce?: Debounce }
   | { name: SummaryJobName; id: string; data: SummaryJobData; delayMs?: number; debounce?: never }
+  | { name: AccountJobName; id: string; data: AccountJobData; delayMs?: number; debounce?: never }
   | { name: SystemJobName; id: string; data: SystemJobData; delayMs?: number; debounce?: never };
 
 /** Adds the current trace context to job data so the worker continues the same trace. */

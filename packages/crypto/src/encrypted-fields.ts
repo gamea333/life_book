@@ -31,3 +31,7 @@ export const CHUNK_FIELDS = {
 export const SUMMARY_FIELDS = {
   content: { table: 'summaries', column: 'content_enc', purpose: 'ai' },
 } as const satisfies Record<string, EncryptedField>;
+
+export const DIARY_FIELDS = {
+  name: { table: 'diaries', column: 'name_enc', purpose: 'content' },
+} as const satisfies Record<string, EncryptedField>;

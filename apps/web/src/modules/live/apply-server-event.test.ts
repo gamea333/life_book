@@ -18,6 +18,7 @@ const entry = (status: EntryResponse['status']): EntryResponse => ({
   title: null,
   content: null,
   note: null,
+  lockedContent: null,
   wordCount: null,
   durationSeconds: 12,
   version: 1,

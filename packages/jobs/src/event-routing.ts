@@ -95,7 +95,24 @@ export function jobsForEvent(event: OutboxEvent, eventId: number): JobRequest[] 
         },
       ];
     }
+    case 'account.export_requested':
+      return [
+        {
+          name: 'export_account',
+          id: jobId('export_account', event.exportId),
+          data: { userId: event.userId, exportId: event.exportId },
+        },
+      ];
+    case 'account.deletion_requested':
+      return [
+        {
+          name: 'delete_account',
+          id: jobId('delete_account', event.userId),
+          data: { userId: event.userId },
+        },
+      ];
     case 'summary.ready':
+    case 'account.export_ready':
       return [];
     // Deleted diaries and entries are removed by the purge_deleted schedule; search skips them.
     case 'entry.deleted':
@@ -117,6 +134,9 @@ export function liveEventFor(event: OutboxEvent): { userId: string; event: Serve
         periodStart: event.periodStart,
       },
     };
+  }
+  if (event.type === 'account.export_ready') {
+    return { userId: event.userId, event: { type: 'export.ready', exportId: event.exportId } };
   }
   if (event.type !== 'entry.status_changed') return null;
   return {

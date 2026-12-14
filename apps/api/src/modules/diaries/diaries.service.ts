@@ -5,17 +5,19 @@ import {
   VersionConflictError,
   type DiaryResponse,
   type DiaryTemplate,
+  type DiaryLock,
   type DiaryTheme,
+  type LockDiaryRequest,
   type PatchDiaryRequest,
   type PutDiaryRequest,
 } from '@lifebook/shared';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import type { EncryptedField, UserCipher } from '@lifebook/crypto';
+import { DIARY_FIELDS, type UserCipher } from '@lifebook/crypto';
 
-const { diaries } = schema;
+const { diaries, entries } = schema;
 type DiaryRow = typeof diaries.$inferSelect;
 
-const NAME: EncryptedField = { table: 'diaries', column: 'name_enc', purpose: 'content' };
+const NAME = DIARY_FIELDS.name;
 
 /** The user-editable state of a diary. */
 interface DiaryFields {
@@ -25,6 +27,17 @@ interface DiaryFields {
   color: string | null;
   theme: DiaryTheme;
   aiEnabled: boolean;
+}
+
+function lockOf(row: DiaryRow): DiaryLock | null {
+  if (!row.locked || !row.lockSalt || !row.lockKdfParams || !row.lockVerifier) return null;
+  return {
+    algorithm: row.lockKdfParams.algorithm,
+    salt: row.lockSalt.toString('base64'),
+    opsLimit: row.lockKdfParams.opsLimit,
+    memLimit: row.lockKdfParams.memLimit,
+    verifier: row.lockVerifier.toString('base64'),
+  };
 }
 
 function toResponse(row: DiaryRow, cipher: UserCipher): DiaryResponse {
@@ -38,6 +51,7 @@ function toResponse(row: DiaryRow, cipher: UserCipher): DiaryResponse {
     sortOrder: row.sortOrder,
     aiEnabled: row.aiEnabled,
     locked: row.locked,
+    lock: lockOf(row),
     archived: row.archivedAt !== null,
     archivedAt: row.archivedAt?.toISOString() ?? null,
     version: row.version,
@@ -112,6 +126,9 @@ async function applyFields(
 ): Promise<DiaryResponse> {
   if (sameFields(currentFields(row, cipher), next)) return toResponse(row, cipher);
   if (baseVersion !== row.version) throw new VersionConflictError(row.version);
+  // A locked diary's content is unreadable to the server, so AI can never be turned on.
+  if (row.locked && next.aiEnabled)
+    throw new AppError('DIARY_LOCKED', 'AI is off in locked diaries');
 
   const [updated] = await tx
     .update(diaries)
@@ -260,4 +277,53 @@ export async function reorderDiaries(
     await recordSyncChange(tx, row.userId, 'diary', id, 'upsert');
   }
   return listDiaries(tx, cipher);
+}
+
+/**
+ * Locks a diary with client-side encryption (docs/SPEC.md Section 14.7). One-way, and only for a
+ * diary without entries: existing entries would need re-encrypting on the client. AI is turned
+ * off for good. Repeating the same lock is a no-op.
+ */
+export async function lockDiaryWith(
+  tx: Transaction,
+  cipher: UserCipher,
+  id: string,
+  { version, ...lock }: LockDiaryRequest,
+): Promise<DiaryResponse> {
+  const row = await requireDiaryForUpdate(tx, id);
+  if (row.locked) {
+    const current = lockOf(row);
+    if (current && JSON.stringify(current) === JSON.stringify({ ...current, ...lock })) {
+      return toResponse(row, cipher);
+    }
+    throw new AppError('DIARY_LOCKED', 'This diary is already locked');
+  }
+  if (version !== row.version) throw new VersionConflictError(row.version);
+  const [entry] = await tx
+    .select({ id: entries.id })
+    .from(entries)
+    .where(and(eq(entries.diaryId, id), isNull(entries.deletedAt)))
+    .limit(1);
+  if (entry) {
+    throw new AppError('VALIDATION_FAILED', 'Only a diary without entries can be locked');
+  }
+
+  const [updated] = await tx
+    .update(diaries)
+    .set({
+      locked: true,
+      aiEnabled: false,
+      lockSalt: Buffer.from(lock.salt, 'base64'),
+      lockKdfParams: {
+        algorithm: lock.algorithm,
+        opsLimit: lock.opsLimit,
+        memLimit: lock.memLimit,
+      },
+      lockVerifier: Buffer.from(lock.verifier, 'base64'),
+      version: row.version + 1,
+    })
+    .where(eq(diaries.id, id))
+    .returning();
+  await recordSyncChange(tx, row.userId, 'diary', id, 'upsert');
+  return toResponse(updated as DiaryRow, cipher);
 }

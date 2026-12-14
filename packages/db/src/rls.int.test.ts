@@ -30,6 +30,7 @@ const USER_TABLES = [
   'messages',
   'sync_changes',
   'idempotency_keys',
+  'exports',
 ];
 const SYSTEM_TABLES = ['ai_usage', 'audit_log', 'jobs_log', 'outbox'];
 

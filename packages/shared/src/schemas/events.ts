@@ -22,9 +22,16 @@ export const summaryReadyEventSchema = z.object({
   periodStart: localDateSchema,
 });
 
+/** An account export finished: clients refetch the export list. */
+export const exportReadyEventSchema = z.object({
+  type: z.literal('export.ready'),
+  exportId: z.uuid(),
+});
+
 export const serverEventSchema = z.discriminatedUnion('type', [
   entryStatusChangedEventSchema,
   summaryReadyEventSchema,
+  exportReadyEventSchema,
 ]);
 export type ServerEvent = z.infer<typeof serverEventSchema>;
 export type ServerEventType = ServerEvent['type'];

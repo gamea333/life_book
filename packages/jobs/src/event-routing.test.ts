@@ -105,6 +105,26 @@ describe('event routing', () => {
     });
   });
 
+  it('builds an export once per request and tells the user when it is ready', () => {
+    const exportId = randomUUID();
+    const requested = { type: 'account.export_requested', userId, exportId } as const;
+    expect(jobsForEvent(requested, 20)).toEqual([
+      { name: 'export_account', id: `export_account.${exportId}`, data: { userId, exportId } },
+    ]);
+    expect(liveEventFor(requested)).toBeNull();
+    const ready = { type: 'account.export_ready', userId, exportId } as const;
+    expect(jobsForEvent(ready, 21)).toEqual([]);
+    expect(liveEventFor(ready)).toEqual({ userId, event: { type: 'export.ready', exportId } });
+  });
+
+  it('purges a deleted account with one job per user', () => {
+    const event = { type: 'account.deletion_requested', userId } as const;
+    expect(jobsForEvent(event, 22)).toEqual([
+      { name: 'delete_account', id: `delete_account.${userId}`, data: { userId } },
+    ]);
+    expect(liveEventFor(event)).toBeNull();
+  });
+
   it('sends nothing live for events clients do not need', () => {
     expect(liveEventFor({ type: 'entry.text_changed', entryId, userId })).toBeNull();
     expect(liveEventFor({ type: 'media.uploaded', entryId, userId, uploadId: entryId })).toBeNull();

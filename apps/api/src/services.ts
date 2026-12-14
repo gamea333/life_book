@@ -7,7 +7,7 @@ import { Redis } from 'ioredis';
 import { readJwtPrivateKeyPem, type ApiConfig } from './config';
 import { createSmtpMailer, type Mailer } from './lib/mailer';
 import { EventHub } from './modules/events/event-hub';
-import { PlaybackTokens } from './modules/media/playback-tokens';
+import { EXPORT_AUDIENCE, PlaybackTokens } from './modules/media/playback-tokens';
 import type { ReadinessCheck } from './modules/health/readiness';
 import { AccessTokens } from './modules/auth/access-tokens';
 
@@ -23,6 +23,8 @@ export interface AppServices {
   gateway: AiGateway;
   accessTokens: AccessTokens;
   playbackTokens: PlaybackTokens;
+  /** Download links for account exports. */
+  exportTokens: PlaybackTokens;
   mailer: Mailer;
   readinessChecks: ReadinessCheck[];
   close: () => Promise<void>;
@@ -62,6 +64,7 @@ export function createServices(
     gateway,
     accessTokens: new AccessTokens(readJwtPrivateKeyPem(config), config.ACCESS_TOKEN_TTL_SECONDS),
     playbackTokens: new PlaybackTokens(readJwtPrivateKeyPem(config)),
+    exportTokens: new PlaybackTokens(readJwtPrivateKeyPem(config), EXPORT_AUDIENCE),
     mailer: mailer ?? (smtp as Mailer),
     readinessChecks: [
       {

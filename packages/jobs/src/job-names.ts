@@ -13,6 +13,9 @@ export const JOB_QUEUES = {
   schedule_rollups: 'maintenance',
   daily_rollup: 'rollup',
   weekly_rollup: 'rollup',
+  expire_exports: 'maintenance',
+  export_account: 'account',
+  delete_account: 'account',
 } as const satisfies Record<string, QueueName>;
 
 export type JobName = keyof typeof JOB_QUEUES;
@@ -25,8 +28,12 @@ export type EntryJobName = (typeof ENTRY_JOBS)[number];
 export const SUMMARY_JOBS = ['daily_rollup', 'weekly_rollup'] as const;
 export type SummaryJobName = (typeof SUMMARY_JOBS)[number];
 
+/** Jobs that act on one whole account (docs/SPEC.md PRIV-2, PRIV-3). */
+export const ACCOUNT_JOBS = ['export_account', 'delete_account'] as const;
+export type AccountJobName = (typeof ACCOUNT_JOBS)[number];
+
 /** Jobs that sweep across users on a schedule. */
-export type SystemJobName = Exclude<JobName, EntryJobName | SummaryJobName>;
+export type SystemJobName = Exclude<JobName, EntryJobName | SummaryJobName | AccountJobName>;
 
 /** W3C trace context carried from the code that caused the job (not content). */
 const traceSchema = { traceparent: z.string().max(128).optional() };
@@ -47,6 +54,14 @@ export const summaryJobDataSchema = z.object({
   ...traceSchema,
 });
 export type SummaryJobData = z.infer<typeof summaryJobDataSchema>;
+
+export const accountJobDataSchema = z.object({
+  userId: z.uuid(),
+  /** `export_account` only: the `exports` row to fill. */
+  exportId: z.uuid().optional(),
+  ...traceSchema,
+});
+export type AccountJobData = z.infer<typeof accountJobDataSchema>;
 
 export const systemJobDataSchema = z.object(traceSchema);
 export type SystemJobData = z.infer<typeof systemJobDataSchema>;

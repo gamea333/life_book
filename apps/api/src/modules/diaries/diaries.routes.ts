@@ -4,6 +4,7 @@ import {
   AppError,
   diaryListResponseSchema,
   diaryResponseSchema,
+  lockDiaryRequestSchema,
   patchDiaryRequestSchema,
   putDiaryRequestSchema,
   reorderDiariesRequestSchema,
@@ -15,6 +16,7 @@ import { idempotencyPlugin } from '../../plugins/idempotency';
 import {
   deleteDiary,
   listDiaries,
+  lockDiaryWith,
   patchDiary,
   putDiary,
   reorderDiaries,
@@ -106,6 +108,31 @@ export const diariesRoutes: FastifyPluginAsyncZod<DiariesRoutesOptions> = async 
       const { userId } = authOf(request);
       const cipher = await userCipher(keyService, userId);
       return withUser(db, userId, (tx) => patchDiary(tx, cipher, request.params.id, request.body));
+    },
+  );
+
+  app.post(
+    '/diaries/:id/lock',
+    {
+      schema: {
+        ...common,
+        summary: 'Lock a diary with a passphrase (client-side encryption, one-way)',
+        description:
+          'Stores the Argon2id parameters and a verifier the client sealed with the key it ' +
+          'derived from the passphrase; neither the passphrase nor the key is sent. Only a ' +
+          'diary without entries can be locked, and AI stays off in it. Entries are then ' +
+          'written with `PUT /entries/{id}/locked`.',
+        params,
+        body: lockDiaryRequestSchema,
+        response: { 200: diaryResponseSchema },
+      },
+    },
+    async (request) => {
+      const { userId } = authOf(request);
+      const cipher = await userCipher(keyService, userId);
+      return withUser(db, userId, (tx) =>
+        lockDiaryWith(tx, cipher, request.params.id, request.body),
+      );
     },
   );
 

@@ -71,6 +71,13 @@
       "when": 1797224860963,
       "tag": "0009_rollup_schedule",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797270436413,
+      "tag": "0010_account_lifecycle",
+      "breakpoints": true
     }
   ]
 }

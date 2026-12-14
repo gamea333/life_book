@@ -146,6 +146,7 @@ export async function createTenant(db: Database): Promise<string> {
     requestHash: 'hash',
     responseStatus: 200,
   });
+  await db.insert(s.exports).values({ userId });
 
   return userId;
 }

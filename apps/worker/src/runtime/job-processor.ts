@@ -1,6 +1,9 @@
 import { schema, transitionEntry, withUser, type Database, type Transaction } from '@lifebook/db';
 import {
+  accountJobDataSchema,
   entryJobDataSchema,
+  type AccountJobData,
+  type AccountJobName,
   systemJobDataSchema,
   type EntryJobData,
   type EntryJobName,
@@ -223,5 +226,15 @@ export abstract class SystemJobProcessor extends JobProcessor<SystemJobData> {
     const result = await this.sweep();
     this.deps.logger.info({ job: this.name, ...result }, 'sweep finished');
     return 'completed';
+  }
+}
+
+/** Base for jobs that act on one whole account (export, deletion). */
+export abstract class AccountJobProcessor extends JobProcessor<AccountJobData> {
+  abstract override readonly name: AccountJobName;
+  protected readonly schema = accountJobDataSchema;
+
+  protected override entityId(data: AccountJobData): string {
+    return data.exportId ?? data.userId;
   }
 }

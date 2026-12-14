@@ -6,6 +6,7 @@ type Schedule = { job: SystemJobName } & ({ everyMs: number } | { cron: string }
 export const SCHEDULES: Schedule[] = [
   { job: 'reap_stuck', everyMs: 10 * 60_000 },
   { job: 'expire_uploads', everyMs: 60 * 60_000 },
+  { job: 'expire_exports', everyMs: 60 * 60_000 },
   { job: 'purge_deleted', cron: '30 3 * * *' },
   // Daily and weekly summaries fall due at each user's local 02:00 / Monday 03:00.
   { job: 'schedule_rollups', everyMs: 15 * 60_000 },

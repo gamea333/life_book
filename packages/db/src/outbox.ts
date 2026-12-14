@@ -43,6 +43,12 @@ export type OutboxEvent =
       period: 'day' | 'week';
       periodStart: string;
     }
+  /** PRIV-2: the user asked for an export of everything; `exportId` is its `exports` row. */
+  | { type: 'account.export_requested'; userId: string; exportId: string }
+  /** The export ZIP is stored and can be downloaded. */
+  | { type: 'account.export_ready'; userId: string; exportId: string }
+  /** PRIV-3: the account's key is destroyed; its rows and files await the purge. */
+  | { type: 'account.deletion_requested'; userId: string }
   /** Written by transitionEntry for every status change. */
   | {
       type: 'entry.status_changed';
@@ -61,7 +67,13 @@ export type OutboxEventType = OutboxEvent['type'];
  */
 export async function appendOutboxEvent(tx: Transaction, event: OutboxEvent): Promise<void> {
   const [aggregateType, aggregateId] =
-    'entryId' in event ? ['entry', event.entryId] : ['diary', event.diaryId];
+    'entryId' in event
+      ? ['entry', event.entryId]
+      : 'diaryId' in event
+        ? ['diary', event.diaryId]
+        : 'exportId' in event
+          ? ['export', event.exportId]
+          : ['user', event.userId];
   const { type, ...payload } = event;
   await tx.insert(outbox).values({ aggregateType, aggregateId, eventType: type, payload });
 }

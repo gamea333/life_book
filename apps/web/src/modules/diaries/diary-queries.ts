@@ -77,6 +77,7 @@ export function useCreateDiary() {
         sortOrder: Math.max(-1, ...list.map((d) => d.sortOrder)) + 1,
         aiEnabled: body.aiEnabled ?? true,
         locked: false,
+        lock: null,
         archived: false,
         archivedAt: null,
         version: 1,

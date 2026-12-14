@@ -50,7 +50,7 @@ Sub-phase numbers refer to `docs/SPEC.md` Section 21. Tick a box only when its "
 ## M5 — Hardening & completeness
 
 - [ ] 1.14 Sync API & mobile-readiness
-- [ ] 1.15 Account lifecycle, settings, consent, export, deletion
+- [x] 1.15 Account lifecycle, settings, consent, export, deletion — ADR 0019. Export: a seeded user's ZIP holds every entry, transcript, insight, summary and recording (decrypted byte for byte), a Markdown page per day, and locked entries still sealed; stored encrypted, downloadable 24 hours. Delete: password re-auth; sessions and the key go at once (key loads fail); the purge leaves zero rows in every user table and zero objects, and clears audit IPs. Locked entries are stored byte for byte with no outbox event. Not yet: Ask history in the export, voice/video in locked diaries, reminder and theme settings.
 - [ ] 1.16 Backend hardening & performance
 - [ ] 2.8 Settings, privacy & locked diaries
 - [ ] 2.9 Polish

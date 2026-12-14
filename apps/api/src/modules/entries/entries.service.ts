@@ -13,6 +13,7 @@ import {
   VersionConflictError,
   type EntryResponse,
   type PatchEntryRequest,
+  type PutLockedEntryRequest,
   type PutEntryRequest,
   type TiptapDoc,
 } from '@lifebook/shared';
@@ -41,6 +42,7 @@ export function toEntryResponse(row: EntryRow, cipher: UserCipher): EntryRespons
     // Authenticated encryption guarantees this is the document validated on write.
     content: content === null ? null : (JSON.parse(content) as TiptapDoc),
     note: cipher.decryptNullable(NOTE, row.id, row.noteEnc, row.keyVersion),
+    lockedContent: row.lockedContent?.toString('base64') ?? null,
     wordCount: row.wordCount,
     durationSeconds: row.durationSeconds,
     version: row.version,
@@ -223,6 +225,8 @@ export async function patchEntry(
   now: Date,
 ): Promise<EntryResponse> {
   const row = await requireEntryForUpdate(tx, id);
+  // Its content is sealed on the client; it changes only through PUT /entries/{id}/locked.
+  if (row.status === 'LOCKED') throw new AppError('DIARY_LOCKED');
   if (changes.entryDate !== undefined && changes.entryDate !== row.entryDate) {
     assertEntryDateAllowed(changes.entryDate, await userTimezone(tx, userId), now);
   }
@@ -328,4 +332,60 @@ export async function ensureMediaEntry(
   await markDailySummariesStale(tx, [{ diaryId: input.diaryId, date: input.entryDate }]);
   await recordSyncChange(tx, userId, 'entry', input.id, 'upsert');
   return created;
+}
+
+/**
+ * Create-or-update an entry of a locked diary (docs/SPEC.md Section 14.7). The content is stored
+ * exactly as the client sealed it and the entry is LOCKED: no outbox event is written, so no
+ * analysis, indexing or summary ever runs on it. It cannot move to another diary (scenario D7).
+ */
+export async function putLockedEntry(
+  tx: Transaction,
+  cipher: UserCipher,
+  userId: string,
+  id: string,
+  body: PutLockedEntryRequest,
+  now: Date,
+): Promise<EntryResponse> {
+  const diary = await requireDiary(tx, body.diaryId);
+  if (!diary.locked) throw new AppError('BAD_REQUEST', 'This diary is not locked');
+  const sealed = Buffer.from(body.lockedContent, 'base64');
+
+  const [created] = await tx
+    .insert(entries)
+    .values({
+      id,
+      userId,
+      diaryId: body.diaryId,
+      type: 'text',
+      status: 'LOCKED',
+      entryDate: body.entryDate,
+      recordedAt: new Date(body.recordedAt),
+      tzOffsetMinutes: body.tzOffsetMinutes,
+      lockedContent: sealed,
+      keyVersion: cipher.keyVersion,
+    })
+    .onConflictDoNothing({ target: entries.id })
+    .returning();
+  if (created) {
+    assertEntryDateAllowed(body.entryDate, await userTimezone(tx, userId), now);
+    await recordSyncChange(tx, userId, 'entry', id, 'upsert');
+    return toEntryResponse(created, cipher);
+  }
+
+  const row = await requireEntryForUpdate(tx, id);
+  if (row.status !== 'LOCKED' || row.diaryId !== body.diaryId) throw new AppError('DIARY_LOCKED');
+  const unchanged = row.entryDate === body.entryDate && row.lockedContent?.equals(sealed) === true;
+  if (unchanged) return toEntryResponse(row, cipher);
+  if (body.version !== row.version) throw new VersionConflictError(row.version);
+  if (body.entryDate !== row.entryDate) {
+    assertEntryDateAllowed(body.entryDate, await userTimezone(tx, userId), now);
+  }
+  const [updated] = await tx
+    .update(entries)
+    .set({ entryDate: body.entryDate, lockedContent: sealed, version: row.version + 1 })
+    .where(eq(entries.id, id))
+    .returning();
+  await recordSyncChange(tx, userId, 'entry', id, 'upsert');
+  return toEntryResponse(updated as EntryRow, cipher);
 }
