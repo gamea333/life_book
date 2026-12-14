@@ -1,6 +1,6 @@
 'use client';
 
-import { BookOpenIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import { BookOpenIcon, CalendarRangeIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -54,11 +54,18 @@ export function DiaryTimeline({ diaryId }: { diaryId: string }) {
           {diary.icon ? `${diary.icon} ` : ''}
           {diary.name}
         </h1>
-        <Button asChild>
-          <Link href={`/diaries/${diaryId}/${today}`}>
-            <BookOpenIcon /> Today’s page
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link href={`/diaries/${diaryId}/weekly`}>
+              <CalendarRangeIcon /> Weekly summaries
+            </Link>
+          </Button>
+          <Button asChild>
+            <Link href={`/diaries/${diaryId}/${today}`}>
+              <BookOpenIcon /> Today’s page
+            </Link>
+          </Button>
+        </div>
       </header>
 
       <section aria-labelledby="calendar-month" className="bg-card rounded-xl border p-4">

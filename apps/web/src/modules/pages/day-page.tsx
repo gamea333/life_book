@@ -13,6 +13,7 @@ import { EntryEditor } from '../editor/entry-editor';
 import { EntryDrawer } from '../entries/entry-drawer';
 import { ENTRY_STATUS_LABELS, isProcessing } from '../entries/entry-status';
 import { CaptureDialog, type CaptureMode } from '../recording/capture-dialog';
+import { DailySummaryCard } from '../summaries/daily-summary-card';
 import type { UploadView } from '../uploads/upload-manager';
 import { useUploads } from '../uploads/use-uploads';
 import { addDays, todayLocal } from './local-dates';
@@ -91,6 +92,14 @@ export function DayPage({ diary, date, onFocusEditor }: DayPageProps) {
 
   return (
     <Paper theme={diary.theme} className="min-h-[60dvh]">
+      {(page.data.summary !== null || page.data.entries.length > 0) && diary.aiEnabled && (
+        <DailySummaryCard
+          key={page.data.summary?.generatedAt ?? 'none'}
+          diaryId={diary.id}
+          date={date}
+          summary={page.data.summary}
+        />
+      )}
       {slots.length === 0 && (
         <p className="text-paper-ink/60 font-sans text-sm leading-8">
           This page is still blank. Come back on the day to write it.

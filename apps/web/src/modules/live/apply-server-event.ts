@@ -32,9 +32,9 @@ export function applyServerEvent(queryClient: QueryClient, event: ServerEvent): 
       if (REFRESH_DETAIL_AT.has(event.status)) {
         void queryClient.invalidateQueries({ queryKey: entryKeys.all(event.entryId) });
       }
-      // A finished entry changes its day's summary staleness and the calendar.
+      // A finished entry makes its day's summary stale and may add the day to the calendar.
       if (event.status === 'READY') {
-        void queryClient.invalidateQueries({ queryKey: ['pages', event.diaryId, 'range'] });
+        void queryClient.invalidateQueries({ queryKey: ['pages', event.diaryId] });
       }
       return;
     }

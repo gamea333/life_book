@@ -55,7 +55,9 @@ export function useStoreSavedEntry(diaryId: string, date: string) {
         const entries = created
           ? [...page.entries, entry].sort((a, b) => a.recordedAt.localeCompare(b.recordedAt))
           : page.entries.map((e) => (e.id === entry.id ? entry : e));
-        return { ...page, entries };
+        // The server marks the day's summary stale with every change to its entries.
+        const summary = page.summary && { ...page.summary, stale: true };
+        return { ...page, entries, summary };
       });
       // A first entry adds the date to the calendar.
       if (created)
