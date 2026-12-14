@@ -10,6 +10,9 @@ import { loadWorkerConfig } from './config';
 import { AnalyzeEntryProcessor } from './jobs/analyze-entry/analyze-entry';
 import { EmbedEntryProcessor } from './jobs/embed-entry/embed-entry';
 import { ExpireUploadsProcessor } from './jobs/expire-uploads';
+import { DailyRollupProcessor } from './jobs/rollups/daily-rollup';
+import { ScheduleRollupsProcessor } from './jobs/rollups/schedule-rollups';
+import { WeeklyRollupProcessor } from './jobs/rollups/weekly-rollup';
 import { ProcessMediaProcessor } from './jobs/process-media/process-media';
 import { PurgeDeletedProcessor } from './jobs/purge-deleted';
 import { ReapStuckProcessor } from './jobs/reap-stuck';
@@ -102,6 +105,9 @@ async function main() {
       new PurgeDeletedProcessor(deps),
       new ExpireUploadsProcessor(deps, store),
       new ReapStuckProcessor(deps, queues),
+      new ScheduleRollupsProcessor(deps, queues),
+      new DailyRollupProcessor(deps, { keys: keyService, gateway }),
+      new WeeklyRollupProcessor(deps, { keys: keyService, gateway }),
     ],
     logger,
   );

@@ -67,6 +67,19 @@ export function jobsForEvent(event: OutboxEvent, eventId: number): JobRequest[] 
           },
         },
       ];
+    // AI-7: rebuilt at once rather than at night; the job id makes each request run once.
+    case 'summary.regenerate_requested': {
+      const name = event.period === 'day' ? 'daily_rollup' : 'weekly_rollup';
+      return [
+        {
+          name,
+          id: jobId(name, event.diaryId, event.periodStart, 'request', eventId),
+          data: { userId: event.userId, diaryId: event.diaryId, periodStart: event.periodStart },
+        },
+      ];
+    }
+    case 'summary.ready':
+      return [];
     // Deleted diaries and entries are removed by the purge_deleted schedule; search skips them.
     case 'entry.deleted':
     case 'diary.deleted':
@@ -77,6 +90,17 @@ export function jobsForEvent(event: OutboxEvent, eventId: number): JobRequest[] 
 
 /** The live event a user's clients receive for a domain event, if any. */
 export function liveEventFor(event: OutboxEvent): { userId: string; event: ServerEvent } | null {
+  if (event.type === 'summary.ready') {
+    return {
+      userId: event.userId,
+      event: {
+        type: 'summary.ready',
+        diaryId: event.diaryId,
+        period: event.period,
+        periodStart: event.periodStart,
+      },
+    };
+  }
   if (event.type !== 'entry.status_changed') return null;
   return {
     userId: event.userId,

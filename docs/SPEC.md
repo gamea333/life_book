@@ -2,7 +2,7 @@
 ## Complete Project Specification, Architecture & Phased Build Plan
 
 > **Working name:** Lifebook (rename freely; search-replace `lifebook`).
-> **Version:** 1.16 — December 2026 (see Changelog at the end)
+> **Version:** 1.17 — December 2026 (see Changelog at the end)
 > **Goal:** A production-grade, privacy-first, AI-assisted multi-diary platform that is **web-first now**, **mobile-app (APK) ready by design**, runs on **₹0 / free tiers**, and is strong enough to showcase on a resume.
 
 ---
@@ -545,10 +545,10 @@ sequenceDiagram
   participant Q as Queue
   participant W as Worker
   participant AI as AI Gateway
-  S->>S: every 15 min: find users whose local time just passed 02:00
-  S->>Q: daily_rollup {userId, date} (low priority, dedup key)
+  S->>S: every 15 min: due_rollups(now) — diary-days past local 02:00 (weeks: Monday 03:00) with analysed entries and no fresh summary (ADR 0017)
+  S->>Q: daily_rollup {userId, diaryId, periodStart} (low priority, job id = diary + day + last change)
   Q->>W: daily_rollup
-  W->>W: for each diary with entries that day & ai_enabled & stale summary
+  W->>W: skip if fresh, diary AI off or nothing analysed; one entry → summary from its insight (no AI)
   W->>AI: summarise from entry insights (not raw transcripts)
   alt quota exhausted
     W->>Q: re-schedule after quota reset
@@ -853,8 +853,8 @@ CREATE POLICY entries_owner ON entries
 | POST | /ask | {question, scope?, conversationId?} → {conversationId, messageId, kind: answer\|not_found\|list, answer, grounded, citations, matches, cached} |
 | GET | /conversations · /conversations/{id} | history |
 | DELETE | /conversations/{id} | |
-| GET | /summaries?diaryId=&period=&from=&to= | |
-| POST | /summaries/regenerate | {diaryId, period, periodStart} budgeted |
+| GET | /summaries?diaryId=&period=day\|week&from=&to= | decrypted summaries of one diary, oldest first |
+| POST | /summaries/regenerate | {diaryId, period, periodStart} → 202 {status, remaining}; charges `regenerate_summary` (5/day); 422 when nothing to summarise |
 | GET | /ai/quota | remaining today per feature |
 
 ### 12.6 Sync, events, account
@@ -900,7 +900,7 @@ media entries:
 | ai-interactive | (Ask runs in API, but uses same gateway priority lane) | high | — | — |
 | embed | embed_entry | normal | 1 | 3 |
 | rollup | daily_rollup / weekly_rollup | low | 1 | 5, reschedule on quota |
-| maintenance | purge_inbox, purge_deleted, reap_stuck, demo_reset, backup | low | 1 | 3 |
+| maintenance | schedule_rollups (every 15 min), expire_uploads, purge_deleted, reap_stuck, demo_reset, backup | low | 1 | 3 |
 | account | export_account, delete_account, rotate_keys | low | 1 | 5 |
 | notify | push / email | normal | 2 | 5 |
 
@@ -1051,8 +1051,8 @@ ai:
 
 ### 15.4 Prompts (outline)
 - `analyze_entry@v1`: input = entry text/transcript (+ diary template hint, e.g. "gym") → output JSON `{summary, events[], mood:{score,label}, tags[], entities:{people[],places[],projects[]}, metrics?{...gym}}`.
-- `daily_summary@v1`: input = list of entry insights for the day → `{summary, highlights[], mood_overall}`.
-- `weekly_summary@v1`: input = 7 daily summaries → `{summary, themes[], wins[], struggles[], mood_trend}`.
+- `daily_summary@v1`: input = the day's entry insights (summary, events, mood label, tags) → `{summary, highlights[]}`; the day's mood is the average of the entries' scores, computed in code. A day with one entry needs no call.
+- `weekly_summary@v1`: input = the week's daily summaries only → `{summary, themes[], wins[], struggles[]}`; mood and mood trend are computed in code. A week with one summarised day needs no call.
 - `ask@v1`: system rules (answer only from sources, cite [n], say "not found" if unsupported, dates in user's timezone) + numbered sources → `{answer, citations:[n], confidence}`.
 
 ---
@@ -1452,10 +1452,10 @@ Phase 7  v2 features ......................... ongoing
 - `POST /summaries/regenerate` (budgeted).
 - Stale propagation: entry change → daily stale → weekly stale.
 **Done-when**
-- [ ] User in Asia/Kolkata and user in America/New_York get rollups at their local 02:00 (time-travel test).
-- [ ] No rollup job created for days without entries or with fresh summaries.
-- [ ] Quota exhausted → rollup rescheduled, not failed.
-- [ ] Weekly built only from daily summaries (assert prompt input).
+- [x] User in Asia/Kolkata and user in America/New_York get rollups at their local 02:00 (time-travel test).
+- [x] No rollup job created for days without entries or with fresh summaries.
+- [x] Quota exhausted → rollup rescheduled, not failed.
+- [x] Weekly built only from daily summaries (assert prompt input).
 
 #### 1.14 Sync API & mobile-readiness
 **Goal:** Offline-first clients supported.
@@ -1947,6 +1947,7 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context → Decision �
 
 | Version | Date | Change |
 |---|---|---|
+| 1.17 | 2026-12-14 | Summaries and scheduler (ADR 0017): `schedule_rollups` every 15 min calls SECURITY DEFINER `due_rollups()` (migration 0009); days are due after local 02:00, weeks (Monday–Sunday) after local Monday 03:00 once all their days are summarised; later changes are rebuilt the next local night only; 14-day automatic lookback; one-entry days and one-day weeks need no AI call; mood and trend computed in code; summary content is JSON (`summaryContentSchema`, `SUMMARY_FIELDS`) and the day page returns it structured; entry changes also mark the week stale; `GET /summaries`; `POST /summaries/regenerate` returns 202 with the remaining quota; events `summary.regenerate_requested` and live `summary.ready`. Demo reset and backup trigger wait for Phase 4 and 3.4; all-diaries summaries are not built yet. |
 | 1.16 | 2026-12-14 | Ask follow-ups (ADR 0016): the last two turns go to `ask@v2` as context; follow-ups are rewritten into standalone questions by `rewrite_question@v1` on a small model (new purpose `rewrite`: Groq `llama-3.1-8b-instant` → Gemini Flash-Lite → local), outside the user's Ask quota; when no model can rewrite, rules carry the previous topic and cited dates over ("after that", "before that", "tell me more"); `POST /ask` returns `interpretedAs`; migration 0008 adds `rewrite` to `ai_purpose`. |
 | 1.15 | 2026-12-14 | Ask your diary (ADR 0013): rule-based question intent (English and Hinglish) with the user's local date; keyword side ORs topic words; evidence = shared topic word or similarity ≥ 0.80 (replaces "< 2 relevant chunks"); `ask@v1` returns `found` so the model can decline; list answers and not-found replies make no model call; only AI-enabled diaries are read; answers cached in Redis encrypted, keyed by a per-user data version; `POST /ask` response adds `kind`, `grounded`, `matches`, `cached`; demo limit `DEMO_ASK_PER_IP_PER_DAY`; 429 `AI_QUOTA_EXCEEDED` now sends `Retry-After`; follow-ups reuse the conversation's scope but not its history. |
 | 1.14 | 2026-12-14 | Embeddings and search (ADR 0011): the embedding model runs in-process with ONNX Runtime (`onnx_embed` adapter replaces `ollama_embed`); `EMBEDDING_MODE` (`local`/`fake`) and `EMBEDDING_CACHE_DIR` settings; `entry.analyzed` is written whenever analysis ends (also without an insight and for diaries with AI off) and queues `embed_entry` with a 5-second debounce; chunks ~1,200 characters with ~200 overlap, heuristic summaries not indexed; chunk text encrypted (`CHUNK_FIELDS`); new failure code `INDEXING_FAILED` (voice/video only); `GET /search` returns one result per entry, adds `limit` and `degraded`, excludes deleted entries and locked diaries, uses HNSW iterative scans and is limited to 60 requests a minute per user. |

@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { entryStatusSchema } from './entries';
+import { entryStatusSchema, localDateSchema } from './entries';
+import { summaryPeriodSchema } from './summaries';
 
 /**
  * Live events pushed to a signed-in user's clients over `GET /events` (Server-Sent Events).
@@ -13,6 +14,17 @@ export const entryStatusChangedEventSchema = z.object({
   failureCode: z.string().nullable(),
 });
 
-export const serverEventSchema = z.discriminatedUnion('type', [entryStatusChangedEventSchema]);
+/** A summary was (re)generated: clients refetch it. */
+export const summaryReadyEventSchema = z.object({
+  type: z.literal('summary.ready'),
+  diaryId: z.uuid(),
+  period: summaryPeriodSchema,
+  periodStart: localDateSchema,
+});
+
+export const serverEventSchema = z.discriminatedUnion('type', [
+  entryStatusChangedEventSchema,
+  summaryReadyEventSchema,
+]);
 export type ServerEvent = z.infer<typeof serverEventSchema>;
 export type ServerEventType = ServerEvent['type'];

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { entryResponseSchema, localDateSchema } from './entries';
+import { dailySummaryContentSchema } from './summaries';
 
 export const PAGE_RANGE_MAX_DAYS = 366;
 
@@ -23,7 +24,7 @@ export const pageListResponseSchema = z.object({ items: z.array(pageListItemSche
 export type PageListResponse = z.infer<typeof pageListResponseSchema>;
 
 export const dailySummarySchema = z.object({
-  content: z.string(),
+  content: dailySummaryContentSchema,
   /** True when entries changed after the summary was generated. */
   stale: z.boolean(),
   generatedAt: z.iso.datetime().nullable(),

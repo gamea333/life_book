@@ -26,3 +26,8 @@ export const INSIGHT_FIELDS = {
 export const CHUNK_FIELDS = {
   text: { table: 'chunks', column: 'text_enc', purpose: 'ai' },
 } as const satisfies Record<string, EncryptedField>;
+
+/** Daily and weekly summaries: JSON matching `summaryContentSchema`. */
+export const SUMMARY_FIELDS = {
+  content: { table: 'summaries', column: 'content_enc', purpose: 'ai' },
+} as const satisfies Record<string, EncryptedField>;

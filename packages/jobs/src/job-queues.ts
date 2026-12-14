@@ -6,6 +6,8 @@ import {
   type EntryJobData,
   type EntryJobName,
   type JobName,
+  type SummaryJobData,
+  type SummaryJobName,
   type SystemJobData,
   type SystemJobName,
 } from './job-names';
@@ -33,6 +35,7 @@ export interface Debounce {
 
 export type JobRequest =
   | { name: EntryJobName; id: string; data: EntryJobData; delayMs?: number; debounce?: Debounce }
+  | { name: SummaryJobName; id: string; data: SummaryJobData; delayMs?: number; debounce?: never }
   | { name: SystemJobName; id: string; data: SystemJobData; delayMs?: number; debounce?: never };
 
 /** Adds the current trace context to job data so the worker continues the same trace. */

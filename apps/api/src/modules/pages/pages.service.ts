@@ -1,13 +1,16 @@
 import { schema, type Transaction } from '@lifebook/db';
-import type { DayPageResponse, PageListResponse, PageRangeQuery } from '@lifebook/shared';
+import {
+  dailySummaryContentSchema,
+  type DayPageResponse,
+  type PageListResponse,
+  type PageRangeQuery,
+} from '@lifebook/shared';
 import { and, asc, between, count, eq, isNull } from 'drizzle-orm';
-import type { EncryptedField, UserCipher } from '@lifebook/crypto';
+import { SUMMARY_FIELDS, type UserCipher } from '@lifebook/crypto';
 import { requireDiary } from '../diaries/diaries.service';
 import { toEntryResponse } from '../entries/entries.service';
 
 const { entries, summaries } = schema;
-
-const SUMMARY: EncryptedField = { table: 'summaries', column: 'content_enc', purpose: 'ai' };
 
 const dailySummaries = (diaryId: string) =>
   and(eq(summaries.diaryId, diaryId), eq(summaries.period, 'day'));
@@ -84,7 +87,16 @@ export async function getPage(
     summary:
       summary?.contentEnc && summary.keyVersion !== null
         ? {
-            content: cipher.decrypt(SUMMARY, summary.id, summary.contentEnc, summary.keyVersion),
+            content: dailySummaryContentSchema.parse(
+              JSON.parse(
+                cipher.decrypt(
+                  SUMMARY_FIELDS.content,
+                  summary.id,
+                  summary.contentEnc,
+                  summary.keyVersion,
+                ),
+              ),
+            ),
             stale: summary.stale,
             generatedAt: summary.generatedAt?.toISOString() ?? null,
           }

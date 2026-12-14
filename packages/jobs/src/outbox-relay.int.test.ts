@@ -74,6 +74,9 @@ async function drain() {
   }
 }
 
+/** Every event these tests publish is a status change. */
+type StatusMessage = Extract<LiveEventMessage, { type: 'entry.status_changed' }>;
+
 const unpublished = () =>
   owner.db
     .select()
@@ -146,9 +149,9 @@ describe('outbox relay', () => {
   it('publishes live status events to the user channel in order', async () => {
     const entry = await insertTestEntry(owner.db, { status: 'UPLOADING' });
     const subscriber = new Redis(redis.url);
-    const received: LiveEventMessage[] = [];
+    const received: StatusMessage[] = [];
     subscriber.on('message', (_channel: string, raw: string) => {
-      received.push(JSON.parse(raw) as LiveEventMessage);
+      received.push(JSON.parse(raw) as StatusMessage);
     });
     await subscriber.subscribe(userEventChannel(entry.userId));
 
@@ -182,7 +185,7 @@ describe('outbox relay', () => {
       publish: (_userId: string, message: LiveEventMessage) => {
         calls += 1;
         if (calls === 2) return Promise.reject(new Error('redis went away'));
-        sent.push(message.status);
+        if (message.type === 'entry.status_changed') sent.push(message.status);
         return Promise.resolve();
       },
     };

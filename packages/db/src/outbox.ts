@@ -18,6 +18,22 @@ export type OutboxEvent =
   | { type: 'entry.transcribed'; entryId: string; userId: string }
   /** An entry's insight was saved; its text can be indexed for search. */
   | { type: 'entry.analyzed'; entryId: string; userId: string }
+  /** AI-7: the user asked for this summary to be rebuilt now (quota already charged). */
+  | {
+      type: 'summary.regenerate_requested';
+      userId: string;
+      diaryId: string;
+      period: 'day' | 'week';
+      periodStart: string;
+    }
+  /** A daily or weekly summary was saved. */
+  | {
+      type: 'summary.ready';
+      userId: string;
+      diaryId: string;
+      period: 'day' | 'week';
+      periodStart: string;
+    }
   /** Written by transitionEntry for every status change. */
   | {
       type: 'entry.status_changed';

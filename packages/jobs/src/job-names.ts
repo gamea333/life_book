@@ -10,6 +10,9 @@ export const JOB_QUEUES = {
   purge_deleted: 'maintenance',
   expire_uploads: 'maintenance',
   reap_stuck: 'maintenance',
+  schedule_rollups: 'maintenance',
+  daily_rollup: 'rollup',
+  weekly_rollup: 'rollup',
 } as const satisfies Record<string, QueueName>;
 
 export type JobName = keyof typeof JOB_QUEUES;
@@ -18,8 +21,12 @@ export type JobName = keyof typeof JOB_QUEUES;
 export const ENTRY_JOBS = ['process_media', 'transcribe', 'analyze_entry', 'embed_entry'] as const;
 export type EntryJobName = (typeof ENTRY_JOBS)[number];
 
+/** Jobs that build one summary of one user (docs/SPEC.md Section 9.5). */
+export const SUMMARY_JOBS = ['daily_rollup', 'weekly_rollup'] as const;
+export type SummaryJobName = (typeof SUMMARY_JOBS)[number];
+
 /** Jobs that sweep across users on a schedule. */
-export type SystemJobName = Exclude<JobName, EntryJobName>;
+export type SystemJobName = Exclude<JobName, EntryJobName | SummaryJobName>;
 
 /** W3C trace context carried from the code that caused the job (not content). */
 const traceSchema = { traceparent: z.string().max(128).optional() };
@@ -31,6 +38,15 @@ export const entryJobDataSchema = z.object({
   ...traceSchema,
 });
 export type EntryJobData = z.infer<typeof entryJobDataSchema>;
+
+export const summaryJobDataSchema = z.object({
+  userId: z.uuid(),
+  diaryId: z.uuid(),
+  /** Local date the period starts on: the day, or the Monday of the week. */
+  periodStart: z.iso.date(),
+  ...traceSchema,
+});
+export type SummaryJobData = z.infer<typeof summaryJobDataSchema>;
 
 export const systemJobDataSchema = z.object(traceSchema);
 export type SystemJobData = z.infer<typeof systemJobDataSchema>;

@@ -152,7 +152,11 @@ describe('GET /v1/events', () => {
       'TRANSCRIBING',
       'FAILED',
     ];
-    await expect.poll(() => stream.events().map((e) => e.status)).toEqual(expected);
+    await expect
+      .poll(() =>
+        stream.events().map((e) => (e.type === 'entry.status_changed' ? e.status : e.type)),
+      )
+      .toEqual(expected);
     expect(stream.events()[5]).toEqual({
       type: 'entry.status_changed',
       entryId,

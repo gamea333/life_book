@@ -19,6 +19,7 @@ import { pagesRoutes } from './modules/pages/pages.routes';
 import { AskCache } from './modules/ask/ask-cache';
 import { askRoutes } from './modules/ask/ask.routes';
 import { searchRoutes } from './modules/search/search.routes';
+import { summariesRoutes } from './modules/summaries/summaries.routes';
 import { transcriptsRoutes } from './modules/transcripts/transcripts.routes';
 import { uploadsRoutes } from './modules/uploads/uploads.routes';
 import { authenticatePlugin } from './plugins/authenticate';
@@ -120,6 +121,7 @@ export async function buildApp({
         limit: rateLimits.ask,
       });
       await v1.register(pagesRoutes, content);
+      await v1.register(summariesRoutes, { ...content, gateway: services.gateway });
       await v1.register(uploadsRoutes, {
         ...content,
         store: services.objectStore,
