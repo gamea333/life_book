@@ -1,6 +1,6 @@
 'use client';
 
-import { MenuIcon, MessageCircleQuestionIcon, SearchIcon } from 'lucide-react';
+import { MenuIcon } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -10,11 +10,13 @@ import { ThemeToggle } from './theme-toggle';
 interface AppShellProps extends Omit<SidebarNavProps, 'onNavigate'> {
   /** Profile menu, top right. */
   userMenu?: ReactNode;
+  /** Search and Ask, in the top bar. */
+  tools?: ReactNode;
   children: ReactNode;
 }
 
 /** App chrome: diaries sidebar (a drawer on small screens), top bar, main content. */
-export function AppShell({ userMenu, children, ...nav }: AppShellProps) {
+export function AppShell({ userMenu, tools, children, ...nav }: AppShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   return (
@@ -51,20 +53,7 @@ export function AppShell({ userMenu, children, ...nav }: AppShellProps) {
           >
             <MenuIcon />
           </Button>
-          {/* Search and Ask arrive in milestone 3 (phases 1.11, 1.12, 2.6). */}
-          <Button
-            variant="outline"
-            className="text-muted-foreground w-full max-w-sm justify-start font-normal"
-            disabled
-            title="Search arrives in a later release"
-          >
-            <SearchIcon aria-hidden />
-            Search your diaries
-          </Button>
-          <Button variant="ghost" disabled title="Ask arrives in a later release">
-            <MessageCircleQuestionIcon aria-hidden />
-            <span className="hidden sm:inline">Ask</span>
-          </Button>
+          {tools}
           <div className="ml-auto flex items-center gap-1">
             <ThemeToggle />
             {userMenu}

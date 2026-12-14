@@ -7,6 +7,7 @@ import { useDiaries } from '@/modules/diaries/diary-queries';
 import { NewDiaryButton } from '@/modules/diaries/new-diary-button';
 import { useLiveEvents } from '@/modules/live/use-live-events';
 import { AppShell } from '@/modules/shell/app-shell';
+import { HeaderTools } from '@/modules/shell/header-tools';
 import { UploadTray } from '@/modules/uploads/upload-tray';
 import { useUploadSync } from '@/modules/uploads/use-uploads';
 import { UserMenu } from './user-menu';
@@ -30,6 +31,7 @@ function DiariesShell({
       activeDiaryId={diaryId}
       action={<NewDiaryButton />}
       userMenu={<UserMenu user={user} />}
+      tools={<HeaderTools />}
     >
       {!user.emailVerified && <VerifyEmailBanner email={user.email} />}
       {children}
