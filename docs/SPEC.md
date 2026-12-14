@@ -2,7 +2,7 @@
 ## Complete Project Specification, Architecture & Phased Build Plan
 
 > **Working name:** Lifebook (rename freely; search-replace `lifebook`).
-> **Version:** 1.17 — December 2026 (see Changelog at the end)
+> **Version:** 1.18 — December 2026 (see Changelog at the end)
 > **Goal:** A production-grade, privacy-first, AI-assisted multi-diary platform that is **web-first now**, **mobile-app (APK) ready by design**, runs on **₹0 / free tiers**, and is strong enough to showcase on a resume.
 
 ---
@@ -827,12 +827,13 @@ CREATE POLICY entries_owner ON entries
 | GET | /diaries/{id}/pages?from=&to= | list of dates with entry counts + summary flags (calendar/timeline) |
 | GET | /diaries/{id}/pages/{date} | entries of that day + daily summary |
 | PUT | /entries/{id} | create-or-update (client UUID), type, entryDate, content, version |
-| GET | /entries/{id} | detail (transcript and media have their own endpoints) |
+| GET | /entries/{id} | detail (transcript, insight and media have their own endpoints); `failureCode` while FAILED |
+| GET | /entries/{id}/insight | decrypted insight (summary, events, mood, tags, entities), `stale`; null before analysis |
 | GET | /entries/{id}/transcript | decrypted transcript with segments |
 | PATCH | /entries/{id} | move diary/date, edit note/title, version |
 | PATCH | /entries/{id}/transcript | manual corrections |
-| POST | /entries/{id}/reanalyze | budgeted |
-| POST | /entries/{id}/retry | retry failed pipeline step |
+| POST | /entries/{id}/reanalyze | 202 {status, remaining}; charges `reanalyze` (5/day); voice/video go READY → ANALYZING |
+| POST | /entries/{id}/retry | FAILED only; 202 {status, step}; resumes at the first step whose output is missing |
 | DELETE | /entries/{id} | soft delete → purge job |
 
 ### 12.4 Uploads & media
@@ -1947,6 +1948,7 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context → Decision �
 
 | Version | Date | Change |
 |---|---|---|
+| 1.18 | 2026-12-14 | Web recording and entry detail (ADR 0018): `GET /entries/{id}/insight`; entry responses carry `failureCode`; `POST /entries/{id}/retry` resumes at the first missing step (event `entry.retry_requested`); `POST /entries/{id}/reanalyze` charges the `reanalyze` quota and marks the insight stale (event `entry.reanalyze_requested`); the web app reads `GET /events` with fetch (`readEventStream`) and opens entry detail from `?entry=&t=`; browsers upload parts straight to storage, so `pnpm storage:setup` accepts `STORAGE_EXTRA_ORIGINS`. |
 | 1.17 | 2026-12-14 | Summaries and scheduler (ADR 0017): `schedule_rollups` every 15 min calls SECURITY DEFINER `due_rollups()` (migration 0009); days are due after local 02:00, weeks (Monday–Sunday) after local Monday 03:00 once all their days are summarised; later changes are rebuilt the next local night only; 14-day automatic lookback; one-entry days and one-day weeks need no AI call; mood and trend computed in code; summary content is JSON (`summaryContentSchema`, `SUMMARY_FIELDS`) and the day page returns it structured; entry changes also mark the week stale; `GET /summaries`; `POST /summaries/regenerate` returns 202 with the remaining quota; events `summary.regenerate_requested` and live `summary.ready`. Demo reset and backup trigger wait for Phase 4 and 3.4; all-diaries summaries are not built yet. |
 | 1.16 | 2026-12-14 | Ask follow-ups (ADR 0016): the last two turns go to `ask@v2` as context; follow-ups are rewritten into standalone questions by `rewrite_question@v1` on a small model (new purpose `rewrite`: Groq `llama-3.1-8b-instant` → Gemini Flash-Lite → local), outside the user's Ask quota; when no model can rewrite, rules carry the previous topic and cited dates over ("after that", "before that", "tell me more"); `POST /ask` returns `interpretedAs`; migration 0008 adds `rewrite` to `ai_purpose`. |
 | 1.15 | 2026-12-14 | Ask your diary (ADR 0013): rule-based question intent (English and Hinglish) with the user's local date; keyword side ORs topic words; evidence = shared topic word or similarity ≥ 0.80 (replaces "< 2 relevant chunks"); `ask@v1` returns `found` so the model can decline; list answers and not-found replies make no model call; only AI-enabled diaries are read; answers cached in Redis encrypted, keyed by a per-user data version; `POST /ask` response adds `kind`, `grounded`, `matches`, `cached`; demo limit `DEMO_ASK_PER_IP_PER_DAY`; 429 `AI_QUOTA_EXCEEDED` now sends `Retry-After`; follow-ups reuse the conversation's scope but not its history. |

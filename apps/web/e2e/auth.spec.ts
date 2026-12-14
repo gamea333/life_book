@@ -39,12 +39,13 @@ test.describe('auth', () => {
     });
     await signIn(page, email);
 
-    // Access tokens live 5 s in the e2e API.
+    // Access tokens live 5 s in the e2e API. The live-events stream reconnects when its token
+    // expires, so the refresh may already have happened in the background by the next click.
     await page.waitForTimeout(6_000);
-    const before = refreshes.length;
     await page.getByRole('link', { name: 'Settings' }).click();
     await expect(page.getByText('This device')).toBeVisible();
-    expect(refreshes.slice(before)).toEqual([200]);
+    expect(refreshes.length).toBeGreaterThan(0);
+    expect(refreshes.every((status) => status === 200)).toBe(true);
     await expect(page).toHaveURL(/\/settings\/devices$/);
   });
 

@@ -2,13 +2,15 @@
 
 import type { DiaryResponse, EntryResponse } from '@lifebook/shared';
 import type { Editor } from '@tiptap/react';
-import { FileAudioIcon, MicIcon, PlusIcon, VideoIcon } from 'lucide-react';
+import { FileAudioIcon, MicIcon, PlusIcon, SparklesIcon, VideoIcon } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { Paper } from '@/components/paper/paper';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { EntryDraft } from '../editor/entry-drafts';
 import { EntryEditor } from '../editor/entry-editor';
+import { EntryDrawer } from '../entries/entry-drawer';
 import { ENTRY_STATUS_LABELS, isProcessing } from '../entries/entry-status';
 import { CaptureDialog, type CaptureMode } from '../recording/capture-dialog';
 import type { UploadView } from '../uploads/upload-manager';
@@ -55,6 +57,7 @@ export function DayPage({ diary, date, onFocusEditor }: DayPageProps) {
   const [addedIds, setAddedIds] = useState<string[]>([]);
   const [capture, setCapture] = useState<CaptureMode | null>(null);
   const uploads = useUploads();
+  const detail = useEntryDetailParam();
   // The API accepts dates up to one day ahead of the home timezone (ENT-13).
   const writable = date <= addDays(todayLocal(), 1);
 
@@ -101,6 +104,9 @@ export function DayPage({ diary, date, onFocusEditor }: DayPageProps) {
                 key={slot.id}
                 entry={slot.entry}
                 upload={uploads.find((u) => u.entryId === slot.id)}
+                onOpen={() => {
+                  detail.open(slot.id);
+                }}
               />
             );
           const recordedAt = slot.entry?.recordedAt ?? slot.draft?.recordedAt;
@@ -118,6 +124,21 @@ export function DayPage({ diary, date, onFocusEditor }: DayPageProps) {
               onSaved={storeSaved}
               onFocusEditor={onFocusEditor}
               autoFocus={index === slots.length - 1 && addedIds.includes(slot.id)}
+              actions={
+                slot.entry && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-paper-ink/60 size-7"
+                    aria-label={`Insight for the entry at ${time ?? ''}`}
+                    onClick={() => {
+                      detail.open(slot.id);
+                    }}
+                  >
+                    <SparklesIcon />
+                  </Button>
+                )
+              }
             />
           );
         })}
@@ -162,13 +183,60 @@ export function DayPage({ diary, date, onFocusEditor }: DayPageProps) {
           </Button>
         </div>
       )}
+      <EntryDrawer
+        open={detail.entryId !== null}
+        entry={page.data.entries.find((e) => e.id === detail.entryId)}
+        startAt={detail.startAt}
+        onClose={detail.close}
+      />
       <CaptureDialog diaryId={diary.id} entryDate={date} mode={capture} onModeChange={setCapture} />
     </Paper>
   );
 }
 
+/**
+ * The entry open in the detail drawer, kept in the address (`?entry=<id>&t=<seconds>`) so a
+ * search result or Ask citation can link straight to it. Day pages change the URL with
+ * history.pushState, which Next keeps useSearchParams in step with.
+ */
+function useEntryDetailParam() {
+  const params = useSearchParams();
+  const entryId = params.get('entry');
+  const t = Number(params.get('t'));
+  const setUrl = (change: (url: URL) => void, push: boolean) => {
+    const url = new URL(window.location.href);
+    change(url);
+    if (push) window.history.pushState(null, '', url);
+    else window.history.replaceState(null, '', url);
+  };
+  return {
+    entryId,
+    startAt: Number.isFinite(t) && t > 0 ? t : undefined,
+    open: (id: string) => {
+      setUrl((url) => {
+        url.searchParams.set('entry', id);
+        url.searchParams.delete('t');
+      }, true);
+    },
+    close: () => {
+      setUrl((url) => {
+        url.searchParams.delete('entry');
+        url.searchParams.delete('t');
+      }, false);
+    },
+  };
+}
+
 /** A voice or video entry: its time, title and where it is in upload and processing. */
-function MediaEntry({ entry, upload }: { entry: EntryResponse; upload: UploadView | undefined }) {
+function MediaEntry({
+  entry,
+  upload,
+  onOpen,
+}: {
+  entry: EntryResponse;
+  upload: UploadView | undefined;
+  onOpen: () => void;
+}) {
   const Icon = entry.type === 'video' ? VideoIcon : MicIcon;
   const status =
     upload && upload.phase !== 'done'
@@ -179,10 +247,14 @@ function MediaEntry({ entry, upload }: { entry: EntryResponse; upload: UploadVie
   return (
     <article className="text-paper-ink/80 flex items-center gap-2 font-sans text-sm leading-8">
       <Icon className="size-4" aria-hidden />
-      <span>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="hover:text-paper-ink underline-offset-4 hover:underline"
+      >
         {timeFormat.format(new Date(entry.recordedAt))} ·{' '}
         {entry.title ?? (entry.type === 'video' ? 'Video' : 'Voice note')}
-      </span>
+      </button>
       <span
         className={
           entry.status === 'FAILED'

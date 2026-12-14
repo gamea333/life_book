@@ -13,6 +13,8 @@ test.use({
 });
 
 const RECORD_SECONDS = Number(process.env.E2E_RECORD_SECONDS ?? 3);
+/** Once uploaded, the worker takes the entry through processing. */
+const PROCESSING_OR_DONE = /Queued|Preparing media|Transcribing|Analyzing|Indexing|Ready/;
 
 /** A silent 16-bit mono WAV of about `megabytes` MB. */
 function silentWav(megabytes: number): Buffer {
@@ -69,9 +71,8 @@ test.describe('recording and uploads', () => {
     await expect(dialog).toBeHidden();
 
     await expect(uploads(page).getByText('Uploaded')).toBeVisible({ timeout: 30_000 });
-    // No worker runs in these tests, so the entry waits in the processing queue.
     await expect(page.getByRole('article').filter({ hasText: 'Voice note' })).toContainText(
-      'Queued',
+      PROCESSING_OR_DONE,
     );
   });
 
@@ -91,7 +92,9 @@ test.describe('recording and uploads', () => {
     await dialog.getByRole('button', { name: 'Save video' }).click();
 
     await expect(uploads(page).getByText('Uploaded')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole('article').filter({ hasText: 'Video' })).toContainText('Queued');
+    await expect(page.getByRole('article').filter({ hasText: 'Video' })).toContainText(
+      PROCESSING_OR_DONE,
+    );
   });
 
   /** Picks a silent WAV of `megabytes` MB with storage slowed down, and waits for it to start. */
@@ -125,7 +128,7 @@ test.describe('recording and uploads', () => {
     await context.setOffline(false);
     await expect(uploads(page).getByText('Uploaded')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('article').filter({ hasText: 'Voice note' })).toContainText(
-      'Queued',
+      PROCESSING_OR_DONE,
     );
   });
 
@@ -140,7 +143,7 @@ test.describe('recording and uploads', () => {
     await page.reload();
     await expect(uploads(page).getByText('Uploaded')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('article').filter({ hasText: 'Voice note' })).toContainText(
-      'Queued',
+      PROCESSING_OR_DONE,
     );
   });
 

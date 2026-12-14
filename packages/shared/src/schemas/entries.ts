@@ -56,6 +56,8 @@ export const entryResponseSchema = z.object({
   diaryId: z.uuid(),
   type: entryTypeSchema,
   status: entryStatusSchema,
+  /** Why processing stopped, while `status` is FAILED (e.g. `TRANSCRIPTION_FAILED`). */
+  failureCode: z.string().nullable(),
   entryDate: localDateSchema,
   recordedAt: z.iso.datetime(),
   tzOffsetMinutes: z.number().int(),

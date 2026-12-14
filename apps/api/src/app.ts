@@ -19,6 +19,7 @@ import { pagesRoutes } from './modules/pages/pages.routes';
 import { AskCache } from './modules/ask/ask-cache';
 import { askRoutes } from './modules/ask/ask.routes';
 import { searchRoutes } from './modules/search/search.routes';
+import { entryProcessingRoutes } from './modules/entry-processing/entry-processing.routes';
 import { summariesRoutes } from './modules/summaries/summaries.routes';
 import { transcriptsRoutes } from './modules/transcripts/transcripts.routes';
 import { uploadsRoutes } from './modules/uploads/uploads.routes';
@@ -104,6 +105,7 @@ export async function buildApp({
       await v1.register(diariesRoutes, content);
       await v1.register(entriesRoutes, content);
       await v1.register(transcriptsRoutes, content);
+      await v1.register(entryProcessingRoutes, { ...content, gateway: services.gateway });
       await v1.register(searchRoutes, {
         ...content,
         gateway: services.gateway,

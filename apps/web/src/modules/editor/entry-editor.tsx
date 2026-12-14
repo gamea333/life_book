@@ -3,7 +3,7 @@
 import type { EntryResponse, TiptapDoc } from '@lifebook/shared';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import { AlertTriangleIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -36,6 +36,8 @@ interface EntryEditorProps extends EntryTarget {
   /** Called when this editor gains focus, so the page toolbar can control it. */
   onFocusEditor: (editor: Editor) => void;
   autoFocus?: boolean;
+  /** Extra controls in the entry's header, such as opening its insight. */
+  actions?: ReactNode;
 }
 
 /** A notebook-style rich-text editor for one text entry, with autosave and conflict handling. */
@@ -50,6 +52,7 @@ export function EntryEditor({
   onSaved,
   onFocusEditor,
   autoFocus = false,
+  actions,
 }: EntryEditorProps) {
   const [initial] = useState(() => ({
     content: draft?.content ?? entry?.content ?? EMPTY_DOC,
@@ -137,8 +140,11 @@ export function EntryEditor({
     <article aria-label={label}>
       <header className="flex h-8 items-center justify-between gap-3 font-sans text-xs leading-8">
         <span className="text-paper-ink/60">{heading}</span>
-        <span className="text-paper-ink/60" role="status" aria-live="polite">
-          {STATUS_TEXT[autosave.status]}
+        <span className="flex items-center gap-2">
+          <span className="text-paper-ink/60" role="status" aria-live="polite">
+            {STATUS_TEXT[autosave.status]}
+          </span>
+          {actions}
         </span>
       </header>
       {autosave.conflict && (

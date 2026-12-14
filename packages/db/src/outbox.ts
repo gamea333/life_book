@@ -1,4 +1,4 @@
-import type { EntryStatus } from '@lifebook/shared';
+import type { EntryStatus, PipelineStep } from '@lifebook/shared';
 import type { Transaction } from './client';
 import { outbox } from './schema';
 
@@ -18,6 +18,15 @@ export type OutboxEvent =
   | { type: 'entry.transcribed'; entryId: string; userId: string }
   /** An entry's insight was saved; its text can be indexed for search. */
   | { type: 'entry.analyzed'; entryId: string; userId: string }
+  /** ENT-6: the user retried a failed entry; the pipeline resumes at `step`. */
+  | {
+      type: 'entry.retry_requested';
+      entryId: string;
+      userId: string;
+      step: PipelineStep;
+    }
+  /** ENT-7: the user asked for a fresh analysis of an entry (quota already charged). */
+  | { type: 'entry.reanalyze_requested'; entryId: string; userId: string }
   /** AI-7: the user asked for this summary to be rebuilt now (quota already charged). */
   | {
       type: 'summary.regenerate_requested';

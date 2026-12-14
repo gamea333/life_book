@@ -65,6 +65,24 @@ describe('event routing', () => {
     });
   });
 
+  it('resumes a failed entry at the requested step, with a job id per request', () => {
+    expect(
+      jobsForEvent({ type: 'entry.retry_requested', entryId, userId, step: 'transcribe' }, 21),
+    ).toEqual([
+      { name: 'transcribe', id: `transcribe.${entryId}.retry.21`, data: { entryId, userId } },
+    ]);
+  });
+
+  it('re-analyses an entry on request, apart from any earlier analysis job', () => {
+    expect(jobsForEvent({ type: 'entry.reanalyze_requested', entryId, userId }, 22)).toEqual([
+      {
+        name: 'analyze_entry',
+        id: `analyze_entry.${entryId}.reanalyze.22`,
+        data: { entryId, userId },
+      },
+    ]);
+  });
+
   it('turns status changes into live events without jobs', () => {
     const event = {
       type: 'entry.status_changed',

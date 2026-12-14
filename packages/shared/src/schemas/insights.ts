@@ -29,3 +29,38 @@ export const entryInsightSchema = z.object({
   metrics: z.record(z.string(), z.unknown()).nullable(),
 });
 export type EntryInsight = z.infer<typeof entryInsightSchema>;
+
+/** `GET /entries/{id}/insight`: what analysis found in one entry. */
+export const entryInsightResponseSchema = z.object({
+  entryId: z.uuid(),
+  /** Null until the entry has been analysed, and for entries analysis skips (AI off, no speech). */
+  insight: entryInsightSchema.nullable(),
+  /** The entry changed since this insight was made, or a fresh analysis is on its way. */
+  stale: z.boolean(),
+  updatedAt: z.iso.datetime().nullable(),
+});
+export type EntryInsightResponse = z.infer<typeof entryInsightResponseSchema>;
+
+/** `POST /entries/{id}/reanalyze` (ENT-7): queued, charging the daily `reanalyze` quota. */
+export const reanalyzeEntryResponseSchema = z.object({
+  status: z.literal('queued'),
+  /** Re-analyses left today. */
+  remaining: z.number().int().nonnegative(),
+});
+export type ReanalyzeEntryResponse = z.infer<typeof reanalyzeEntryResponseSchema>;
+
+/** Pipeline steps a failed entry can resume from (docs/SPEC.md Section 13.1). */
+export const pipelineStepSchema = z.enum([
+  'process_media',
+  'transcribe',
+  'analyze_entry',
+  'embed_entry',
+]);
+export type PipelineStep = z.infer<typeof pipelineStepSchema>;
+
+/** `POST /entries/{id}/retry` (ENT-6): the failed entry resumes from its last finished step. */
+export const retryEntryResponseSchema = z.object({
+  status: z.literal('queued'),
+  step: pipelineStepSchema,
+});
+export type RetryEntryResponse = z.infer<typeof retryEntryResponseSchema>;

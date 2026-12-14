@@ -33,6 +33,7 @@ export function toEntryResponse(row: EntryRow, cipher: UserCipher): EntryRespons
     diaryId: row.diaryId,
     type: row.type,
     status: row.status,
+    failureCode: row.status === 'FAILED' ? row.failureCode : null,
     entryDate: row.entryDate,
     recordedAt: row.recordedAt.toISOString(),
     tzOffsetMinutes: row.tzOffsetMinutes,

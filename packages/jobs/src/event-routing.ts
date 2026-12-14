@@ -67,6 +67,23 @@ export function jobsForEvent(event: OutboxEvent, eventId: number): JobRequest[] 
           },
         },
       ];
+    // Each request has its own job id, so a retry is never mistaken for the failed job.
+    case 'entry.retry_requested':
+      return [
+        {
+          name: event.step,
+          id: jobId(event.step, event.entryId, 'retry', eventId),
+          data: { entryId: event.entryId, userId: event.userId },
+        },
+      ];
+    case 'entry.reanalyze_requested':
+      return [
+        {
+          name: 'analyze_entry',
+          id: jobId('analyze_entry', event.entryId, 'reanalyze', eventId),
+          data: { entryId: event.entryId, userId: event.userId },
+        },
+      ];
     // AI-7: rebuilt at once rather than at night; the job id makes each request run once.
     case 'summary.regenerate_requested': {
       const name = event.period === 'day' ? 'daily_rollup' : 'weekly_rollup';

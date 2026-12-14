@@ -2,7 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 /**
  * End-to-end tests. Needs the dev datastores running (`pnpm infra:up && pnpm db:migrate`).
- * Starts an isolated API (:4100) and a production build of the web app (:3100).
+ * Starts an isolated API (:4100), a production build of the web app (:3100) and a worker with
+ * fake AI providers (reusing a running dev worker, which shares the dev datastores).
  */
 const WEB_URL = 'http://localhost:3100';
 const API_URL = 'http://localhost:4100';
@@ -23,6 +24,15 @@ export default defineConfig({
       env: { ACCESS_TOKEN_TTL_SECONDS: '5' },
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
+    },
+    {
+      command:
+        'pnpm --filter @lifebook/worker exec tsx --env-file-if-exists=../../.env src/main.ts',
+      url: 'http://127.0.0.1:4001/queues',
+      // Never spend real AI tokens in end-to-end tests.
+      env: { AI_MODE: 'fake' },
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
     },
     {
       command: 'next build && next start --port 3100',

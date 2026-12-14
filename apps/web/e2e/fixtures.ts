@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
@@ -59,16 +60,40 @@ export async function signIn(page: Page, email: string, password = PASSWORD) {
   await expect(page.getByRole('heading', { name: 'Your diaries' })).toBeVisible();
 }
 
+/** An access token for calling the API directly, without the UI. */
+export async function apiToken(request: APIRequestContext, email: string): Promise<string> {
+  const login = await request.post(`${API_URL}/v1/auth/login`, {
+    data: { email, password: PASSWORD, device: { name: 'setup', platform: 'web' } },
+  });
+  return ((await login.json()) as { accessToken: string }).accessToken;
+}
+
+/**
+ * Turns on AI processing for a test user straight in the dev database (the consent setting gets
+ * its endpoint and screen in phases 1.15 and 2.8). Development only.
+ */
+export function grantAiConsent(email: string): void {
+  if (!/^e2e-[0-9a-f-]+@example\.com$/.test(email)) throw new Error(`Not a test user: ${email}`);
+  execFileSync('docker', [
+    'exec',
+    'lifebook-postgres-1',
+    'psql',
+    '-U',
+    'lifebook_owner',
+    '-d',
+    'lifebook',
+    '-c',
+    `UPDATE users SET ai_consent = true, ai_consent_at = now() WHERE email = '${email}'`,
+  ]);
+}
+
 /** Creates a diary straight through the API and returns its id. */
 export async function createDiaryViaApi(
   request: APIRequestContext,
   email: string,
   name: string,
 ): Promise<string> {
-  const login = await request.post(`${API_URL}/v1/auth/login`, {
-    data: { email, password: PASSWORD, device: { name: 'setup', platform: 'web' } },
-  });
-  const { accessToken } = (await login.json()) as { accessToken: string };
+  const accessToken = await apiToken(request, email);
   const id = crypto.randomUUID();
   const created = await request.put(`${API_URL}/v1/diaries/${id}`, {
     headers: { authorization: `Bearer ${accessToken}` },

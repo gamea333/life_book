@@ -5,6 +5,7 @@ import { useEffect, type ReactNode } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDiaries } from '@/modules/diaries/diary-queries';
 import { NewDiaryButton } from '@/modules/diaries/new-diary-button';
+import { useLiveEvents } from '@/modules/live/use-live-events';
 import { AppShell } from '@/modules/shell/app-shell';
 import { UploadTray } from '@/modules/uploads/upload-tray';
 import { useUploadSync } from '@/modules/uploads/use-uploads';
@@ -22,6 +23,7 @@ function DiariesShell({
   const { data: diaries } = useDiaries();
   const { diaryId } = useParams<{ diaryId?: string }>();
   useUploadSync(user.id);
+  useLiveEvents();
   return (
     <AppShell
       diaries={diaries}

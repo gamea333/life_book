@@ -72,6 +72,24 @@ export class Transport {
     return this.#parse<T>(response);
   }
 
+  /**
+   * Opens a long-lived authenticated response, such as the Server-Sent Events stream, and hands
+   * back the raw Response for the caller to read. Refreshes the token once on a 401.
+   */
+  async openStream(path: string, signal?: AbortSignal): Promise<Response> {
+    const options: RequestOptions = { headers: { accept: 'text/event-stream' }, signal };
+    let response = await this.#send('GET', path, options, true);
+    if (response.status === 401 && (await this.refresh())) {
+      response = await this.#send('GET', path, options, true);
+    }
+    if (response.status === 401) {
+      this.clearTokens();
+      this.options.onSessionExpired?.();
+    }
+    if (!response.ok) return this.#parse<never>(response);
+    return response;
+  }
+
   async #doRefresh(): Promise<boolean> {
     const refreshToken = (await this.options.getRefreshToken?.()) ?? null;
     const response = await this.#send(

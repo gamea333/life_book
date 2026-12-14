@@ -21,6 +21,7 @@ One file per decision: `NNNN-short-title.md`, using the template below. ADRs are
 | [0015](0015-web-autosave-local-drafts.md)          | Web autosave: local drafts first, explicit conflict choice                | Accepted |
 | [0016](0016-ask-follow-up-questions.md)            | Ask follow-ups: small-model rewrite, conversation context, free fallback  | Accepted |
 | [0017](0017-summaries-and-scheduler.md)            | Summaries and the rollup scheduler                                        | Accepted |
+| [0018](0018-entry-detail-and-live-status.md)       | Entry detail, retry and live status in the web app                        | Accepted |
 
 ## Template
 

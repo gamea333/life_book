@@ -1,5 +1,22 @@
 import type {
+  AiQuotaResponse,
+  AskRequest,
+  AskResponse,
+  ConversationResponse,
   CreateUploadRequest,
+  EntryInsightResponse,
+  MediaListResponse,
+  PlaybackTokenResponse,
+  ReanalyzeEntryResponse,
+  RegenerateSummaryRequest,
+  RegenerateSummaryResponse,
+  RetryEntryResponse,
+  SearchQuery,
+  SearchResponse,
+  SummaryListQuery,
+  SummaryListResponse,
+  TranscriptResponse,
+  UpdateTranscriptRequest,
   DayPageResponse,
   DeviceResponse,
   DiaryListResponse,
@@ -90,7 +107,51 @@ export function createApiClient(options: TransportOptions) {
       patch: (id: string, body: PatchEntryRequest) =>
         http.request<EntryResponse>('PATCH', `/v1/entries/${id}`, { body }),
       remove: (id: string) => http.request<undefined>('DELETE', `/v1/entries/${id}`),
+      transcript: (id: string) =>
+        http.request<TranscriptResponse>('GET', `/v1/entries/${id}/transcript`),
+      updateTranscript: (id: string, body: UpdateTranscriptRequest) =>
+        http.request<TranscriptResponse>('PATCH', `/v1/entries/${id}/transcript`, { body }),
+      insight: (id: string) =>
+        http.request<EntryInsightResponse>('GET', `/v1/entries/${id}/insight`),
+      retry: (id: string) => http.request<RetryEntryResponse>('POST', `/v1/entries/${id}/retry`),
+      reanalyze: (id: string) =>
+        http.request<ReanalyzeEntryResponse>('POST', `/v1/entries/${id}/reanalyze`),
+      media: (id: string) => http.request<MediaListResponse>('GET', `/v1/entries/${id}/media`),
     },
+    media: {
+      token: (assetId: string) =>
+        http.request<PlaybackTokenResponse>('GET', `/v1/media/${assetId}/token`),
+      /** Address for an `<audio>` or `<video>` element (the token stands in for the header). */
+      streamUrl: (assetId: string, token: string) =>
+        new URL(`/v1/media/${assetId}/stream?t=${encodeURIComponent(token)}`, options.baseUrl).href,
+    },
+    search: (query: Partial<SearchQuery> & { q: string }, signal?: AbortSignal) =>
+      http.request<SearchResponse>('GET', '/v1/search', {
+        query: Object.fromEntries(
+          Object.entries(query)
+            .filter(([, value]) => value !== undefined)
+            .map(([key, value]) => [key, Array.isArray(value) ? value.join(',') : String(value)]),
+        ),
+        signal,
+      }),
+    ask: {
+      ask: (body: AskRequest) => http.request<AskResponse>('POST', '/v1/ask', { body }),
+      conversation: (id: string) =>
+        http.request<ConversationResponse>('GET', `/v1/conversations/${id}`),
+      removeConversation: (id: string) =>
+        http.request<undefined>('DELETE', `/v1/conversations/${id}`),
+    },
+    summaries: {
+      list: (query: SummaryListQuery) =>
+        http.request<SummaryListResponse>('GET', '/v1/summaries', { query: { ...query } }),
+      regenerate: (body: RegenerateSummaryRequest) =>
+        http.request<RegenerateSummaryResponse>('POST', '/v1/summaries/regenerate', { body }),
+    },
+    ai: {
+      quota: () => http.request<AiQuotaResponse>('GET', '/v1/ai/quota'),
+    },
+    /** The signed-in user's live events (Server-Sent Events); read it with readEventStream. */
+    events: (signal?: AbortSignal) => http.openStream('/v1/events', signal),
     pages: {
       list: (diaryId: string, range: PageRangeQuery) =>
         http.request<PageListResponse>('GET', `/v1/diaries/${diaryId}/pages`, {
