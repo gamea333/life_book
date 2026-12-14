@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { api } from '@/lib/api';
 import { clearDrafts } from '../editor/entry-drafts';
+import { lockedKeys } from '../locked/locked-keys';
 import { uploadManager } from '../uploads/upload-manager';
 import { clearStoredUploads } from '../uploads/upload-store';
 import { deviceName } from './device-name';
@@ -58,25 +59,32 @@ export function useSession() {
     return user;
   }, []);
 
+  /** Drops everything of the signed-in user from this browser, without calling the server. */
+  const forgetLocally = useCallback(() => {
+    // Nothing from the previous user may survive in memory.
+    queryClient.clear();
+    localStorage.removeItem(SESSION_HINT);
+    // Unsaved drafts are plaintext on this device: a shared computer must not keep them.
+    void clearDrafts();
+    // Recordings not yet uploaded are dropped with the session, for the same reason.
+    uploadManager.stopAll();
+    void clearStoredUploads();
+    // Keys of unlocked diaries live only in memory; drop them too.
+    lockedKeys.forget();
+    sessionStore.signedOut();
+  }, [queryClient]);
+
   const logout = useCallback(async () => {
     try {
       await api.auth.logout();
     } finally {
-      // Nothing from the previous user may survive in memory.
-      queryClient.clear();
-      localStorage.removeItem(SESSION_HINT);
-      // Unsaved drafts are plaintext on this device: a shared computer must not keep them.
-      void clearDrafts();
-      // Recordings not yet uploaded are dropped with the session, for the same reason.
-      uploadManager.stopAll();
-      void clearStoredUploads();
-      sessionStore.signedOut();
+      forgetLocally();
     }
-  }, [queryClient]);
+  }, [forgetLocally]);
 
   const refreshUser = useCallback(async () => {
     sessionStore.signedIn(await api.me.get());
   }, []);
 
-  return { session, login, logout, refreshUser };
+  return { session, login, logout, forgetLocally, refreshUser };
 }

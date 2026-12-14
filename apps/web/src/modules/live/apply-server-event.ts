@@ -38,6 +38,9 @@ export function applyServerEvent(queryClient: QueryClient, event: ServerEvent): 
       }
       return;
     }
+    case 'export.ready':
+      void queryClient.invalidateQueries({ queryKey: ['account', 'exports'] });
+      return;
     case 'summary.ready':
       void queryClient.invalidateQueries({ queryKey: ['summaries', event.diaryId] });
       void queryClient.invalidateQueries({ queryKey: ['pages', event.diaryId] });

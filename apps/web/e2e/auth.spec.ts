@@ -43,6 +43,7 @@ test.describe('auth', () => {
     // expires, so the refresh may already have happened in the background by the next click.
     await page.waitForTimeout(6_000);
     await page.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('link', { name: 'Manage devices' }).click();
     await expect(page.getByText('This device')).toBeVisible();
     expect(refreshes.length).toBeGreaterThan(0);
     expect(refreshes.every((status) => status === 200)).toBe(true);

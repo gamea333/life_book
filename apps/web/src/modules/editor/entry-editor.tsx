@@ -9,7 +9,12 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { editorExtensions } from './editor-extensions';
 import { deleteDraft, readDraft, resolveDraft, type EntryDraft } from './entry-drafts';
-import { useEntryAutosave, type EntryTarget, type SaveStatus } from './use-entry-autosave';
+import {
+  useEntryAutosave,
+  type EntryStore,
+  type EntryTarget,
+  type SaveStatus,
+} from './use-entry-autosave';
 
 const STATUS_TEXT: Record<SaveStatus, string> = {
   idle: '',
@@ -38,6 +43,8 @@ interface EntryEditorProps extends EntryTarget {
   autoFocus?: boolean;
   /** Extra controls in the entry's header, such as opening its insight. */
   actions?: ReactNode;
+  /** Where the entry is saved; the server's text store by default. */
+  store?: EntryStore;
 }
 
 /** A notebook-style rich-text editor for one text entry, with autosave and conflict handling. */
@@ -53,6 +60,7 @@ export function EntryEditor({
   onFocusEditor,
   autoFocus = false,
   actions,
+  store,
 }: EntryEditorProps) {
   const [initial] = useState(() => ({
     content: draft?.content ?? entry?.content ?? EMPTY_DOC,
@@ -68,6 +76,7 @@ export function EntryEditor({
     initialVersion: initial.version,
     initialCapture: initial.capture,
     onSaved,
+    store,
   });
   const { change, markConflict } = autosave;
 
@@ -100,6 +109,7 @@ export function EntryEditor({
   useEffect(() => {
     if (!editor || restored.current) return;
     restored.current = true;
+    if (store?.drafts === false) return;
     if (draft) {
       // A draft-only entry was loaded with the draft's text already.
       change(draft.content);
@@ -116,7 +126,7 @@ export function EntryEditor({
       if (decision === 'restore') change(saved.content);
       else markConflict(saved.content);
     });
-  }, [editor, draft, entry, entryId, change, markConflict]);
+  }, [editor, draft, entry, entryId, change, markConflict, store?.drafts]);
 
   const [resolving, setResolving] = useState(false);
   const resolve = async (side: 'mine' | 'latest') => {

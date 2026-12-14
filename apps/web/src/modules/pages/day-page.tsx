@@ -2,7 +2,7 @@
 
 import type { DiaryResponse, EntryResponse } from '@lifebook/shared';
 import type { Editor } from '@tiptap/react';
-import { FileAudioIcon, MicIcon, PlusIcon, SparklesIcon, VideoIcon } from 'lucide-react';
+import { FileAudioIcon, LockIcon, MicIcon, PlusIcon, SparklesIcon, VideoIcon } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { Paper } from '@/components/paper/paper';
@@ -12,6 +12,9 @@ import type { EntryDraft } from '../editor/entry-drafts';
 import { EntryEditor } from '../editor/entry-editor';
 import { EntryDrawer } from '../entries/entry-drawer';
 import { ENTRY_STATUS_LABELS, isProcessing } from '../entries/entry-status';
+import { lockedEntryStore, useOpenedEntries } from '../locked/locked-entries';
+import { lockedKeys, useDiaryKey } from '../locked/locked-keys';
+import { UnlockDiaryForm } from '../locked/unlock-diary-form';
 import { CaptureDialog, type CaptureMode } from '../recording/capture-dialog';
 import { DailySummaryCard } from '../summaries/daily-summary-card';
 import type { UploadView } from '../uploads/upload-manager';
@@ -61,15 +64,30 @@ export function DayPage({ diary, date, onFocusEditor }: DayPageProps) {
   const detail = useEntryDetailParam();
   // The API accepts dates up to one day ahead of the home timezone (ENT-13).
   const writable = date <= addDays(todayLocal(), 1);
+  // Locked diaries: entries are opened and sealed on this device, and keep no local drafts.
+  const locked = diary.locked;
+  const key = useDiaryKey(diary.id);
+  const opened = useOpenedEntries(diary.id, locked ? page.data?.entries : undefined, key);
+  const store = useMemo(() => (locked && key ? lockedEntryStore(key) : undefined), [locked, key]);
+  const entries = locked ? opened.data : page.data?.entries;
+  const pageDrafts = useMemo(() => (locked ? [] : drafts.data), [locked, drafts.data]);
 
   const slots = useMemo(() => {
-    if (!page.data || !drafts.data) return [];
-    const base = pageSlots(page.data.entries, drafts.data, []);
+    if (!entries || !pageDrafts) return [];
+    const base = pageSlots(entries, pageDrafts, []);
     const newIds = base.length === 0 && writable ? [firstId, ...addedIds] : addedIds;
-    return pageSlots(page.data.entries, drafts.data, newIds);
-  }, [page.data, drafts.data, writable, firstId, addedIds]);
+    return pageSlots(entries, pageDrafts, newIds);
+  }, [entries, pageDrafts, writable, firstId, addedIds]);
 
-  if (page.isError) {
+  if (locked && !key) {
+    return (
+      <Paper theme={diary.theme} className="min-h-[60dvh]">
+        <UnlockDiaryForm diary={diary} />
+      </Paper>
+    );
+  }
+
+  if (page.isError || opened.isError) {
     return (
       <Paper theme={diary.theme} className="min-h-[60dvh] font-sans">
         <p>This page couldn’t be loaded.</p>
@@ -80,7 +98,7 @@ export function DayPage({ diary, date, onFocusEditor }: DayPageProps) {
     );
   }
 
-  if (!page.data || !drafts.data) {
+  if (!page.data || !entries || !pageDrafts) {
     return (
       <Paper theme={diary.theme} className="min-h-[60dvh]" aria-busy aria-label="Loading page">
         <Skeleton className="mt-2 h-4 w-24" />
@@ -133,8 +151,10 @@ export function DayPage({ diary, date, onFocusEditor }: DayPageProps) {
               onSaved={storeSaved}
               onFocusEditor={onFocusEditor}
               autoFocus={index === slots.length - 1 && addedIds.includes(slot.id)}
+              store={store}
               actions={
-                slot.entry && (
+                slot.entry &&
+                !locked && (
                   <Button
                     variant="ghost"
                     size="icon"
@@ -163,33 +183,47 @@ export function DayPage({ diary, date, onFocusEditor }: DayPageProps) {
           >
             <PlusIcon /> Add entry
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setCapture('voice');
-            }}
-          >
-            <MicIcon /> Record voice
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setCapture('video');
-            }}
-          >
-            <VideoIcon /> Record video
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setCapture('file');
-            }}
-          >
-            <FileAudioIcon /> Upload file
-          </Button>
+          {locked ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                lockedKeys.forget(diary.id);
+              }}
+            >
+              <LockIcon /> Lock now
+            </Button>
+          ) : (
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setCapture('voice');
+                }}
+              >
+                <MicIcon /> Record voice
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setCapture('video');
+                }}
+              >
+                <VideoIcon /> Record video
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setCapture('file');
+                }}
+              >
+                <FileAudioIcon /> Upload file
+              </Button>
+            </>
+          )}
         </div>
       )}
       <EntryDrawer

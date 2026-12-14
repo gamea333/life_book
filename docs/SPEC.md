@@ -2,7 +2,7 @@
 ## Complete Project Specification, Architecture & Phased Build Plan
 
 > **Working name:** Lifebook (rename freely; search-replace `lifebook`).
-> **Version:** 1.19 — December 2026 (see Changelog at the end)
+> **Version:** 1.20 — December 2026 (see Changelog at the end)
 > **Goal:** A production-grade, privacy-first, AI-assisted multi-diary platform that is **web-first now**, **mobile-app (APK) ready by design**, runs on **₹0 / free tiers**, and is strong enough to showcase on a resume.
 
 ---
@@ -1950,6 +1950,7 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context → Decision �
 
 | Version | Date | Change |
 |---|---|---|
+| 1.20 | 2026-12-14 | Web settings, privacy and locked diaries (phase 2.8, ADR 0019): `/settings` (profile, AI consent per account and diary, usage, devices, export, deletion) and a public `/privacy` page; locked-diary keys live only in memory, locked entries keep no local drafts. |
 | 1.19 | 2026-12-14 | Account lifecycle and locked diaries (ADR 0019): `GET/PATCH /settings` (audited AI consent); `exports` table (migration 0010) and `POST /account/export`, `GET /account/exports[/{id}[/token\|/file]]`, ZIP stored encrypted for 24h, jobs `export_account` and `expire_exports`, live event `export.ready`; `POST /account/delete` (403 on a wrong password) revokes sessions and deletes the DEK at once, `delete_account` removes rows and objects and clears audit IPs; `POST /diaries/{id}/lock` stores Argon2id params and a verifier (empty diaries only, one-way, AI off); `PUT /entries/{id}/locked` stores client-sealed `lockedContent` with status LOCKED and no pipeline; locked diaries hold text entries only for now. |
 | 1.18 | 2026-12-14 | Web recording and entry detail (ADR 0018): `GET /entries/{id}/insight`; entry responses carry `failureCode`; `POST /entries/{id}/retry` resumes at the first missing step (event `entry.retry_requested`); `POST /entries/{id}/reanalyze` charges the `reanalyze` quota and marks the insight stale (event `entry.reanalyze_requested`); the web app reads `GET /events` with fetch (`readEventStream`) and opens entry detail from `?entry=&t=`; browsers upload parts straight to storage, so `pnpm storage:setup` accepts `STORAGE_EXTRA_ORIGINS`. |
 | 1.17 | 2026-12-14 | Summaries and scheduler (ADR 0017): `schedule_rollups` every 15 min calls SECURITY DEFINER `due_rollups()` (migration 0009); days are due after local 02:00, weeks (Monday–Sunday) after local Monday 03:00 once all their days are summarised; later changes are rebuilt the next local night only; 14-day automatic lookback; one-entry days and one-day weeks need no AI call; mood and trend computed in code; summary content is JSON (`summaryContentSchema`, `SUMMARY_FIELDS`) and the day page returns it structured; entry changes also mark the week stale; `GET /summaries`; `POST /summaries/regenerate` returns 202 with the remaining quota; events `summary.regenerate_requested` and live `summary.ready`. Demo reset and backup trigger wait for Phase 4 and 3.4; all-diaries summaries are not built yet. |

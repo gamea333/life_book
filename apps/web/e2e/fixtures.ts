@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
@@ -68,23 +67,13 @@ export async function apiToken(request: APIRequestContext, email: string): Promi
   return ((await login.json()) as { accessToken: string }).accessToken;
 }
 
-/**
- * Turns on AI processing for a test user straight in the dev database (the consent setting gets
- * its endpoint and screen in phases 1.15 and 2.8). Development only.
- */
-export function grantAiConsent(email: string): void {
-  if (!/^e2e-[0-9a-f-]+@example\.com$/.test(email)) throw new Error(`Not a test user: ${email}`);
-  execFileSync('docker', [
-    'exec',
-    'lifebook-postgres-1',
-    'psql',
-    '-U',
-    'lifebook_owner',
-    '-d',
-    'lifebook',
-    '-c',
-    `UPDATE users SET ai_consent = true, ai_consent_at = now() WHERE email = '${email}'`,
-  ]);
+/** Turns on AI processing for a test user, as the settings screen does (PRIV-1). */
+export async function grantAiConsent(request: APIRequestContext, email: string): Promise<void> {
+  const res = await request.patch(`${API_URL}/v1/settings`, {
+    headers: { authorization: `Bearer ${await apiToken(request, email)}` },
+    data: { aiConsent: true },
+  });
+  if (!res.ok()) throw new Error(`Granting AI consent failed: ${String(res.status())}`);
 }
 
 /** Creates a diary straight through the API and returns its id. */

@@ -1,5 +1,13 @@
 import type {
   AiQuotaResponse,
+  DeleteAccountRequest,
+  ExportListResponse,
+  ExportResponse,
+  ExportTokenResponse,
+  LockDiaryRequest,
+  PutLockedEntryRequest,
+  SettingsResponse,
+  UpdateSettingsRequest,
   AskRequest,
   AskResponse,
   ConversationResponse,
@@ -84,6 +92,26 @@ export function createApiClient(options: TransportOptions) {
       get: () => http.request<MeResponse>('GET', '/v1/me'),
       update: (body: UpdateMeRequest) => http.request<MeResponse>('PATCH', '/v1/me', { body }),
     },
+    settings: {
+      get: () => http.request<SettingsResponse>('GET', '/v1/settings'),
+      update: (body: UpdateSettingsRequest) =>
+        http.request<SettingsResponse>('PATCH', '/v1/settings', { body }),
+    },
+    account: {
+      requestExport: () => http.request<ExportResponse>('POST', '/v1/account/export'),
+      exports: () => http.request<ExportListResponse>('GET', '/v1/account/exports'),
+      exportToken: (id: string) =>
+        http.request<ExportTokenResponse>('GET', `/v1/account/exports/${id}/token`),
+      /** Address to download an export (the token stands in for the header). */
+      exportFileUrl: (id: string, token: string) =>
+        new URL(`/v1/account/exports/${id}/file?t=${encodeURIComponent(token)}`, options.baseUrl)
+          .href,
+      /** Deletes the account; the session ends with it. */
+      remove: async (body: DeleteAccountRequest) => {
+        await http.request<{ status: 'deleting' }>('POST', '/v1/account/delete', { body });
+        http.clearTokens();
+      },
+    },
     devices: {
       list: () => http.request<{ items: DeviceResponse[] }>('GET', '/v1/devices'),
       revoke: (id: string) => http.request<undefined>('DELETE', `/v1/devices/${id}`),
@@ -97,6 +125,8 @@ export function createApiClient(options: TransportOptions) {
       archive: (id: string) => http.request<DiaryResponse>('POST', `/v1/diaries/${id}/archive`),
       unarchive: (id: string) => http.request<DiaryResponse>('POST', `/v1/diaries/${id}/unarchive`),
       remove: (id: string) => http.request<undefined>('DELETE', `/v1/diaries/${id}`),
+      lock: (id: string, body: LockDiaryRequest) =>
+        http.request<DiaryResponse>('POST', `/v1/diaries/${id}/lock`, { body }),
       reorder: (ids: string[]) =>
         http.request<DiaryListResponse>('PUT', '/v1/diaries/reorder', { body: { ids } }),
     },
@@ -106,6 +136,9 @@ export function createApiClient(options: TransportOptions) {
         http.request<EntryResponse>('PUT', `/v1/entries/${id}`, { body }),
       patch: (id: string, body: PatchEntryRequest) =>
         http.request<EntryResponse>('PATCH', `/v1/entries/${id}`, { body }),
+      /** An entry of a locked diary, sealed on this device. */
+      putLocked: (id: string, body: PutLockedEntryRequest) =>
+        http.request<EntryResponse>('PUT', `/v1/entries/${id}/locked`, { body }),
       remove: (id: string) => http.request<undefined>('DELETE', `/v1/entries/${id}`),
       transcript: (id: string) =>
         http.request<TranscriptResponse>('GET', `/v1/entries/${id}/transcript`),

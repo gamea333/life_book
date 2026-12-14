@@ -333,6 +333,9 @@ importers:
       '@lifebook/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@lifebook/crypto':
+        specifier: workspace:*
+        version: link:../../packages/crypto
       '@lifebook/shared':
         specifier: workspace:*
         version: link:../../packages/shared

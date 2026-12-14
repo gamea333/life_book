@@ -66,7 +66,7 @@ export function SidebarNav({ diaries, activeDiaryId, action, onNavigate }: Sideb
       </ul>
 
       <Link
-        href="/settings/devices"
+        href="/settings"
         onClick={onNavigate}
         className="hover:bg-accent text-muted-foreground flex items-center gap-2 rounded-md px-2 py-1.5 text-sm"
       >

@@ -28,7 +28,7 @@ test.describe('summaries', () => {
     request,
   }) => {
     const email = await createVerifiedUser(request);
-    grantAiConsent(email);
+    await grantAiConsent(request, email);
     const diaryId = await createDiaryViaApi(request, email, 'Summary diary');
     await signIn(page, email);
     await page.goto(`/diaries/${diaryId}`);

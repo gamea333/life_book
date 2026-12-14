@@ -84,7 +84,7 @@ async function harbourVoiceNote(
 
 test('search and Ask lead to the exact entry and moment', async ({ page, request }) => {
   const email = await createVerifiedUser(request);
-  grantAiConsent(email);
+  await grantAiConsent(request, email);
   const diaryId = await createDiaryViaApi(request, email, 'Startup diary');
   await signIn(page, email);
   await page.goto(`/diaries/${diaryId}`);

@@ -1,12 +1,19 @@
 'use client';
 
-import { BookOpenIcon, CalendarRangeIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import {
+  BookOpenIcon,
+  CalendarRangeIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  LockIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/class-names';
 import { useDiaries } from '../diaries/diary-queries';
+import { LockDiaryDialog } from '../locked/lock-diary-dialog';
 import {
   addMonths,
   formatLongDate,
@@ -50,16 +57,26 @@ export function DiaryTimeline({ diaryId }: { diaryId: string }) {
   return (
     <div className="mx-auto grid max-w-3xl gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {diary.icon ? `${diary.icon} ` : ''}
-          {diary.name}
+        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
+          <span>
+            {diary.icon ? `${diary.icon} ` : ''}
+            {diary.name}
+          </span>
+          {diary.locked && (
+            <span className="text-muted-foreground flex items-center gap-1 text-sm font-normal">
+              <LockIcon className="size-4" aria-hidden /> Locked
+            </span>
+          )}
         </h1>
         <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline">
-            <Link href={`/diaries/${diaryId}/weekly`}>
-              <CalendarRangeIcon /> Weekly summaries
-            </Link>
-          </Button>
+          {!diary.locked && <LockDiaryDialog diary={diary} />}
+          {diary.aiEnabled && (
+            <Button asChild variant="outline">
+              <Link href={`/diaries/${diaryId}/weekly`}>
+                <CalendarRangeIcon /> Weekly summaries
+              </Link>
+            </Button>
+          )}
           <Button asChild>
             <Link href={`/diaries/${diaryId}/${today}`}>
               <BookOpenIcon /> Today’s page

@@ -7,7 +7,7 @@ const config: NextConfig = {
   agentRules: false,
   experimental: { agentUpgrade: false },
   // Workspace packages ship TypeScript source.
-  transpilePackages: ['@lifebook/shared', '@lifebook/api-client'],
+  transpilePackages: ['@lifebook/shared', '@lifebook/api-client', '@lifebook/crypto'],
 };
 
 export default config;

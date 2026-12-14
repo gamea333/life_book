@@ -41,7 +41,7 @@ const audioTime = (page: Page) =>
 test.describe('entry detail and live status', () => {
   test('follows processing live, then plays from a transcript line', async ({ page, request }) => {
     const email = await createVerifiedUser(request);
-    grantAiConsent(email);
+    await grantAiConsent(request, email);
     const diaryId = await createDiaryViaApi(request, email, 'Voice diary');
     await signIn(page, email);
     await openTodaysPage(page, diaryId);
@@ -100,7 +100,7 @@ test.describe('entry detail and live status', () => {
 
   test('explains a recording that could not be processed', async ({ page, request }) => {
     const email = await createVerifiedUser(request);
-    grantAiConsent(email);
+    await grantAiConsent(request, email);
     const diaryId = await createDiaryViaApi(request, email, 'Voice diary');
     await signIn(page, email);
     await openTodaysPage(page, diaryId);

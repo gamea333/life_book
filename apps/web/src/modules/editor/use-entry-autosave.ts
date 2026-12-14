@@ -24,7 +24,35 @@ interface Capture {
   tzOffsetMinutes: number;
 }
 
+/** Where an entry is saved. Locked diaries seal it on this device first and keep no drafts. */
+export interface EntryStore {
+  save: (
+    entryId: string,
+    input: EntryTarget & Capture & { content: TiptapDoc; version?: number },
+  ) => Promise<EntryResponse>;
+  load: (entryId: string) => Promise<EntryResponse>;
+  /** Whether unsaved text may be kept in this browser's storage. */
+  drafts: boolean;
+}
+
+/** Text entries saved by the server, which encrypts them itself. */
+export const serverEntryStore: EntryStore = {
+  save: (entryId, { diaryId, entryDate, recordedAt, tzOffsetMinutes, content, version }) =>
+    api.entries.put(entryId, {
+      diaryId,
+      type: 'text',
+      entryDate,
+      recordedAt,
+      tzOffsetMinutes,
+      content,
+      ...(version === undefined ? {} : { version }),
+    }),
+  load: (entryId) => api.entries.get(entryId),
+  drafts: true,
+};
+
 interface AutosaveOptions extends EntryTarget {
+  store?: EntryStore;
   /** The version the editor was loaded from; undefined for an entry not yet saved. */
   initialVersion: number | undefined;
   /** Capture time of a draft or saved entry; a new entry takes the time of its first keystroke. */
@@ -51,6 +79,7 @@ export function useEntryAutosave({
   initialVersion,
   initialCapture,
   onSaved,
+  store = serverEntryStore,
 }: AutosaveOptions) {
   const [status, setStatus] = useState<SaveStatus>('idle');
   const [conflict, setConflict] = useState(false);
@@ -90,8 +119,8 @@ export function useEntryAutosave({
 
   const persistDraft = useCallback(() => {
     clearTimeout(draftTimer.current);
-    if (unsaved.current) void writeDraft(draftFor(unsaved.current));
-  }, [draftFor]);
+    if (unsaved.current && store.drafts) void writeDraft(draftFor(unsaved.current));
+  }, [draftFor, store.drafts]);
 
   const save = useCallback(async (): Promise<void> => {
     clearTimeout(saveTimer.current);
@@ -101,9 +130,9 @@ export function useEntryAutosave({
     inFlight.current = true;
     setStatus('saving');
     try {
-      const saved = await api.entries.put(entryId, {
+      const saved = await store.save(entryId, {
+        entryId,
         diaryId,
-        type: 'text',
         entryDate,
         ...capture.current,
         content,
@@ -114,7 +143,7 @@ export function useEntryAutosave({
       if (unsaved.current === content) {
         unsaved.current = null;
         clearTimeout(draftTimer.current);
-        await deleteDraft(entryId);
+        if (store.drafts) await deleteDraft(entryId);
         setStatus('saved');
       } else {
         // Typed while saving: rebase the draft on the new version and save again.
@@ -137,7 +166,7 @@ export function useEntryAutosave({
     } finally {
       inFlight.current = false;
     }
-  }, [entryId, diaryId, entryDate, persistDraft, saveLater]);
+  }, [entryId, diaryId, entryDate, persistDraft, saveLater, store]);
   useEffect(() => {
     saveRef.current = save;
   }, [save]);
@@ -165,27 +194,27 @@ export function useEntryAutosave({
 
   /** Overwrite the server copy with this editor's text. */
   const keepMine = useCallback(async () => {
-    const latest = await api.entries.get(entryId);
+    const latest = await store.load(entryId);
     version.current = latest.version;
     blocked.current = false;
     setConflict(false);
     await save();
-  }, [entryId, save]);
+  }, [entryId, save, store]);
 
   /** Drop this editor's changes and return the server copy to show instead. */
   const takeLatest = useCallback(async () => {
-    const latest = await api.entries.get(entryId);
+    const latest = await store.load(entryId);
     version.current = latest.version;
     unsaved.current = null;
     blocked.current = false;
     clearTimeout(draftTimer.current);
     clearTimeout(saveTimer.current);
-    await deleteDraft(entryId);
+    if (store.drafts) await deleteDraft(entryId);
     setConflict(false);
     setStatus('saved');
     onSavedRef.current(latest);
     return latest;
-  }, [entryId]);
+  }, [entryId, store]);
 
   useEffect(() => {
     const retry = () => void save();

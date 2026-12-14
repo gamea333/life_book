@@ -17,6 +17,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@hookform/resolvers": "^7.0.12",
     "@lifebook/api-client": "workspace:*",
+    "@lifebook/crypto": "workspace:*",
     "@lifebook/shared": "workspace:*",
     "@tanstack/react-query": "^5.108.7",
     "@tiptap/extension-highlight": "^3.35.2",
