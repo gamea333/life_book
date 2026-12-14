@@ -2,13 +2,17 @@
 
 import type { DiaryResponse, EntryResponse } from '@lifebook/shared';
 import type { Editor } from '@tiptap/react';
-import { MicIcon, PlusIcon, VideoIcon } from 'lucide-react';
+import { FileAudioIcon, MicIcon, PlusIcon, VideoIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Paper } from '@/components/paper/paper';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { EntryDraft } from '../editor/entry-drafts';
 import { EntryEditor } from '../editor/entry-editor';
+import { ENTRY_STATUS_LABELS, isProcessing } from '../entries/entry-status';
+import { CaptureDialog, type CaptureMode } from '../recording/capture-dialog';
+import type { UploadView } from '../uploads/upload-manager';
+import { useUploads } from '../uploads/use-uploads';
 import { addDays, todayLocal } from './local-dates';
 import { useDayPage, usePageDrafts, useStoreSavedEntry } from './page-queries';
 
@@ -49,6 +53,8 @@ export function DayPage({ diary, date, onFocusEditor }: DayPageProps) {
   // A blank page offers one new entry; its id is kept so a draft of it survives reloads.
   const [firstId] = useState(() => crypto.randomUUID());
   const [addedIds, setAddedIds] = useState<string[]>([]);
+  const [capture, setCapture] = useState<CaptureMode | null>(null);
+  const uploads = useUploads();
   // The API accepts dates up to one day ahead of the home timezone (ENT-13).
   const writable = date <= addDays(todayLocal(), 1);
 
@@ -90,7 +96,13 @@ export function DayPage({ diary, date, onFocusEditor }: DayPageProps) {
       <div className="grid gap-8">
         {slots.map((slot, index) => {
           if (slot.entry && slot.entry.type !== 'text')
-            return <MediaEntry key={slot.id} entry={slot.entry} />;
+            return (
+              <MediaEntry
+                key={slot.id}
+                entry={slot.entry}
+                upload={uploads.find((u) => u.entryId === slot.id)}
+              />
+            );
           const recordedAt = slot.entry?.recordedAt ?? slot.draft?.recordedAt;
           const time = recordedAt ? timeFormat.format(new Date(recordedAt)) : undefined;
           return (
@@ -111,29 +123,76 @@ export function DayPage({ diary, date, onFocusEditor }: DayPageProps) {
         })}
       </div>
       {writable && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-paper-ink/70 mt-4 -ml-3 font-sans"
-          onClick={() => {
-            setAddedIds((ids) => [...ids, crypto.randomUUID()]);
-          }}
-        >
-          <PlusIcon /> Add entry
-        </Button>
+        <div className="text-paper-ink/70 mt-4 -ml-3 flex flex-wrap gap-1 font-sans">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setAddedIds((ids) => [...ids, crypto.randomUUID()]);
+            }}
+          >
+            <PlusIcon /> Add entry
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setCapture('voice');
+            }}
+          >
+            <MicIcon /> Record voice
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setCapture('video');
+            }}
+          >
+            <VideoIcon /> Record video
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setCapture('file');
+            }}
+          >
+            <FileAudioIcon /> Upload file
+          </Button>
+        </div>
       )}
+      <CaptureDialog diaryId={diary.id} entryDate={date} mode={capture} onModeChange={setCapture} />
     </Paper>
   );
 }
 
-/** Voice and video entries arrive with recording (phase 2.4); listed here so the day is complete. */
-function MediaEntry({ entry }: { entry: EntryResponse }) {
+/** A voice or video entry: its time, title and where it is in upload and processing. */
+function MediaEntry({ entry, upload }: { entry: EntryResponse; upload: UploadView | undefined }) {
   const Icon = entry.type === 'video' ? VideoIcon : MicIcon;
+  const status =
+    upload && upload.phase !== 'done'
+      ? upload.phase === 'failed'
+        ? 'Upload failed'
+        : `Uploading ${String(upload.percent)}%`
+      : ENTRY_STATUS_LABELS[entry.status];
   return (
     <article className="text-paper-ink/80 flex items-center gap-2 font-sans text-sm leading-8">
       <Icon className="size-4" aria-hidden />
       <span>
-        {timeFormat.format(new Date(entry.recordedAt))} · {entry.title ?? `${entry.type} entry`}
+        {timeFormat.format(new Date(entry.recordedAt))} ·{' '}
+        {entry.title ?? (entry.type === 'video' ? 'Video' : 'Voice note')}
+      </span>
+      <span
+        className={
+          entry.status === 'FAILED'
+            ? 'bg-destructive/10 text-destructive rounded-full px-2 text-xs leading-6'
+            : isProcessing(entry.status) || upload
+              ? 'bg-paper-ink/10 rounded-full px-2 text-xs leading-6'
+              : 'text-paper-ink/60 text-xs'
+        }
+      >
+        {status}
       </span>
     </article>
   );

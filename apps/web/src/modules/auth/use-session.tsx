@@ -5,6 +5,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { api } from '@/lib/api';
 import { clearDrafts } from '../editor/entry-drafts';
+import { uploadManager } from '../uploads/upload-manager';
+import { clearStoredUploads } from '../uploads/upload-store';
 import { deviceName } from './device-name';
 import { sessionStore, type Session } from './session-store';
 
@@ -65,6 +67,9 @@ export function useSession() {
       localStorage.removeItem(SESSION_HINT);
       // Unsaved drafts are plaintext on this device: a shared computer must not keep them.
       void clearDrafts();
+      // Recordings not yet uploaded are dropped with the session, for the same reason.
+      uploadManager.stopAll();
+      void clearStoredUploads();
       sessionStore.signedOut();
     }
   }, [queryClient]);

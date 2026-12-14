@@ -6,6 +6,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useDiaries } from '@/modules/diaries/diary-queries';
 import { NewDiaryButton } from '@/modules/diaries/new-diary-button';
 import { AppShell } from '@/modules/shell/app-shell';
+import { UploadTray } from '@/modules/uploads/upload-tray';
+import { useUploadSync } from '@/modules/uploads/use-uploads';
 import { UserMenu } from './user-menu';
 import { useSession } from './use-session';
 import { VerifyEmailBanner } from './verify-email-banner';
@@ -19,6 +21,7 @@ function DiariesShell({
 }) {
   const { data: diaries } = useDiaries();
   const { diaryId } = useParams<{ diaryId?: string }>();
+  useUploadSync(user.id);
   return (
     <AppShell
       diaries={diaries}
@@ -28,6 +31,7 @@ function DiariesShell({
     >
       {!user.emailVerified && <VerifyEmailBanner email={user.email} />}
       {children}
+      <UploadTray />
     </AppShell>
   );
 }
