@@ -16,6 +16,8 @@ import { mediaRoutes } from './modules/media/media.routes';
 import type { ReadinessCheck } from './modules/health/readiness';
 import { meRoutes } from './modules/me/me.routes';
 import { pagesRoutes } from './modules/pages/pages.routes';
+import { AskCache } from './modules/ask/ask-cache';
+import { askRoutes } from './modules/ask/ask.routes';
 import { searchRoutes } from './modules/search/search.routes';
 import { transcriptsRoutes } from './modules/transcripts/transcripts.routes';
 import { uploadsRoutes } from './modules/uploads/uploads.routes';
@@ -105,6 +107,17 @@ export async function buildApp({
         ...content,
         gateway: services.gateway,
         limit: rateLimits.search,
+      });
+      await v1.register(askRoutes, {
+        ...content,
+        ask: {
+          db,
+          redis: services.redis,
+          gateway: services.gateway,
+          cache: new AskCache(services.redis),
+          demoAsksPerIp: config.DEMO_ASK_PER_IP_PER_DAY,
+        },
+        limit: rateLimits.ask,
       });
       await v1.register(pagesRoutes, content);
       await v1.register(uploadsRoutes, {

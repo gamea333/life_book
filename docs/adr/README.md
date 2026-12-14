@@ -16,6 +16,7 @@ One file per decision: `NNNN-short-title.md`, using the template below. ADRs are
 | [0010](0010-token-frugal-entry-analysis.md)        | Token-frugal entry analysis: debounce, batching, map-reduce               | Accepted |
 | [0011](0011-local-embeddings-and-hybrid-search.md) | Local embeddings in-process and hybrid search with RRF                    | Accepted |
 | [0012](0012-client-ids-and-change-feed.md)         | Client ids, idempotent writes and a sync change feed                      | Accepted |
+| [0013](0013-ask-your-diary.md)                     | Ask your diary: grounded answers on a small token budget                  | Accepted |
 | [0014](0014-session-auth.md)                       | Own session auth: short JWTs + rotating refresh-token families            | Accepted |
 | [0015](0015-web-autosave-local-drafts.md)          | Web autosave: local drafts first, explicit conflict choice                | Accepted |
 

@@ -11,6 +11,7 @@ export * from './schemas/devices';
 export * from './schemas/diaries';
 export * from './schemas/entries';
 export * from './schemas/events';
+export * from './schemas/ask';
 export * from './schemas/insights';
 export * from './schemas/search';
 export * from './schemas/me';

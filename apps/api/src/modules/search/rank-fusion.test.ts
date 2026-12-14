@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fuseByEntry, RRF_K } from './rank-fusion';
+import { fuseByChunk, fuseByEntry, RRF_K } from './rank-fusion';
 
 const hit = (entryId: string, chunkId = `${entryId}-c`) => ({ entryId, chunkId });
 
@@ -25,5 +25,11 @@ describe('fuseByEntry', () => {
       'y',
       'z',
     ]);
+  });
+
+  it('ranks chunks separately when fusing by chunk', () => {
+    const keyword = [hit('a', 'a1'), hit('a', 'a2')];
+    const semantic = [hit('a', 'a2')];
+    expect(fuseByChunk([keyword, semantic]).map((h) => h.chunkId)).toEqual(['a2', 'a1']);
   });
 });

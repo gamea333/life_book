@@ -2,7 +2,7 @@
 ## Complete Project Specification, Architecture & Phased Build Plan
 
 > **Working name:** Lifebook (rename freely; search-replace `lifebook`).
-> **Version:** 1.14 — December 2026 (see Changelog at the end)
+> **Version:** 1.15 — December 2026 (see Changelog at the end)
 > **Goal:** A production-grade, privacy-first, AI-assisted multi-diary platform that is **web-first now**, **mobile-app (APK) ready by design**, runs on **₹0 / free tiers**, and is strong enough to showcase on a resume.
 
 ---
@@ -850,7 +850,7 @@ CREATE POLICY entries_owner ON entries
 | Method | Path | Notes |
 |---|---|---|
 | GET | /search?q=&diaryIds=&from=&to=&type=&mode=hybrid|keyword|semantic&limit= | one result per entry: title, snippet, source, playback times, score; `degraded` when hybrid fell back to keywords |
-| POST | /ask | {question, scope, conversationId?} → answer + citations |
+| POST | /ask | {question, scope?, conversationId?} → {conversationId, messageId, kind: answer\|not_found\|list, answer, grounded, citations, matches, cached} |
 | GET | /conversations · /conversations/{id} | history |
 | DELETE | /conversations/{id} | |
 | GET | /summaries?diaryId=&period=&from=&to= | |
@@ -1074,7 +1074,7 @@ ai:
 6. Group by entry, keep top 8 chunks.
 
 ### 16.3 Answering
-- If best score below threshold or < 2 relevant chunks → "I couldn't find this in your diaries" + nearest matches (no LLM call → saves tokens).
+- If no chunk shares a topic word with the question or reaches similarity 0.80 → "I couldn't find this in your diaries" + nearest matches (no LLM call → saves tokens). Above that, the model may answer `found: false`, which gives the same reply (ADR 0013).
 - Else prompt with numbered sources `[1] (Startup Journey, 2026-07-20, voice note 03:12) …`.
 - Validate returned citation numbers exist; strip invalid ones.
 - Return citations with deep links (`/d/{diaryId}/{date}#entry-{id}&t=192`).
@@ -1438,10 +1438,10 @@ Phase 7  v2 features ......................... ongoing
 - Prompt `ask@v1`, citation validation, conversation storage (encrypted), Ask cache with data-version key.
 - Per-user quota + demo IP quota.
 **Done-when**
-- [ ] On seeded demo data: "When did I first start the project?" returns correct earliest date with citation.
-- [ ] Question with no evidence → "couldn't find" without LLM call.
-- [ ] Invalid citation numbers stripped.
-- [ ] Repeat identical question → served from cache (no gateway call) until a new entry is added.
+- [x] On seeded demo data: "When did I first start the project?" returns correct earliest date with citation.
+- [x] Question with no evidence → "couldn't find" without LLM call.
+- [x] Invalid citation numbers stripped.
+- [x] Repeat identical question → served from cache (no gateway call) until a new entry is added.
 
 #### 1.13 Summaries & scheduler
 **Goal:** Automatic daily/weekly summaries per user timezone.
@@ -1840,6 +1840,7 @@ OLLAMA_URL=http://ollama:11434
 EMBEDDING_MODEL=Xenova/multilingual-e5-small
 EMBEDDING_MODE=local|fake          # default: local when AI_MODE=real
 EMBEDDING_CACHE_DIR=/var/lib/lifebook/models   # mount a volume; default ~/.cache/lifebook/models
+DEMO_ASK_PER_IP_PER_DAY=5
 AI_CONFIG_PATH=/app/config/ai.yaml
 
 # --- Email / Push ---
@@ -1946,6 +1947,7 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context → Decision �
 
 | Version | Date | Change |
 |---|---|---|
+| 1.15 | 2026-12-14 | Ask your diary (ADR 0013): rule-based question intent (English and Hinglish) with the user's local date; keyword side ORs topic words; evidence = shared topic word or similarity ≥ 0.80 (replaces "< 2 relevant chunks"); `ask@v1` returns `found` so the model can decline; list answers and not-found replies make no model call; only AI-enabled diaries are read; answers cached in Redis encrypted, keyed by a per-user data version; `POST /ask` response adds `kind`, `grounded`, `matches`, `cached`; demo limit `DEMO_ASK_PER_IP_PER_DAY`; 429 `AI_QUOTA_EXCEEDED` now sends `Retry-After`; follow-ups reuse the conversation's scope but not its history. |
 | 1.14 | 2026-12-14 | Embeddings and search (ADR 0011): the embedding model runs in-process with ONNX Runtime (`onnx_embed` adapter replaces `ollama_embed`); `EMBEDDING_MODE` (`local`/`fake`) and `EMBEDDING_CACHE_DIR` settings; `entry.analyzed` is written whenever analysis ends (also without an insight and for diaries with AI off) and queues `embed_entry` with a 5-second debounce; chunks ~1,200 characters with ~200 overlap, heuristic summaries not indexed; chunk text encrypted (`CHUNK_FIELDS`); new failure code `INDEXING_FAILED` (voice/video only); `GET /search` returns one result per entry, adds `limit` and `degraded`, excludes deleted entries and locked diaries, uses HNSW iterative scans and is limited to 60 requests a minute per user. |
 | 1.13 | 2026-12-14 | Entry analysis (ADR 0010): insights record a `source_hash` so unchanged input is never re-analysed; text edits are debounced 2 minutes with a BullMQ de-duplication key; under 40 words a local heuristic insight is saved with no AI call; short same-day text entries (40–300 words) are batched up to 5 per call; input over ~6k tokens is condensed in ~3k-token parts with at most 8 calls per entry; template metrics are stored encrypted in the new `entry_insights.metrics_enc`; text entries stay `READY` (analysis does not fail them) while voice/video move `ANALYZING → EMBEDDING`; new event `entry.analyzed`; `ENTRY_FIELDS` and `INSIGHT_FIELDS` moved to `@lifebook/crypto`. |
 | 1.12 | 2026-12-13 | Transcription (ADR 0009): chunk results are saved encrypted in a new `transcript_parts` table so a restarted job resumes; overlaps are split at their midpoint; silence is detected with ffmpeg `volumedetect` (peak below −50 dB) before any AI call and the entry goes `TRANSCRIBING → READY` (new allowed transition) with an empty transcript; a video without sound, or a user without consent and no local recogniser, also ends `READY` without a transcript; each chunk spends the user's daily media minutes and a spent allowance defers the job to the next UTC midnight with `ai_deferred_until` set; `GET /entries/{id}/transcript` is its own endpoint instead of part of entry detail; new event `entry.transcribed`; `UserCipher` and shared encrypted-field names moved to `@lifebook/crypto`. |

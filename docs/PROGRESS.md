@@ -34,7 +34,7 @@ Sub-phase numbers refer to `docs/SPEC.md` Section 21. Tick a box only when its "
 ## M3 — Search, Ask, summaries
 
 - [x] 1.11 Embeddings & search — ADR 0011. Local `multilingual-e5-small` in the worker and API (no AI budget). "funding" finds investors/raise/angel entries; MRR@10 keyword 0.214 → hybrid 0.806 on 14 labelled queries; p95 on 10k chunks: hybrid 42 ms. Cross-user isolation tested through the API and RLS. Re-indexing after a manual transcript correction waits for re-analysis (ENT-7).
-- [ ] 1.12 Ask your diary (RAG)
+- [x] 1.12 Ask your diary (RAG) — ADR 0013. Fake answer model only (no tokens spent): "When did I first start the project?" cites the earliest entry; no-evidence, list and cached answers make no model call; invalid citations stripped; cache clears when an entry is added. Real embeddings: "How is fundraising going?" finds the funding entries, "capital of France" makes no call. Demo-data seeding (DEMO-1) is still to come; the test uses a startup-journey fixture.
 - [ ] 1.13 Summaries & scheduler
 - [ ] 2.6 Search & Ask
 - [ ] 2.7 Summaries views

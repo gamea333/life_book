@@ -1,4 +1,4 @@
-import { DeferredError } from '@lifebook/ai-gateway';
+import { AiQuotaExceededError, DeferredError } from '@lifebook/ai-gateway';
 import {
   AppError,
   ERROR_CODES,
@@ -47,6 +47,12 @@ export const errorHandlerPlugin = fp((app: FastifyInstance) => {
       return sendProblem(request, reply, ERROR_CODES.AI_UNAVAILABLE, 'AI_UNAVAILABLE', {
         detail: 'AI is busy right now; try again later',
       });
+    }
+
+    if (error instanceof AiQuotaExceededError) {
+      // The daily allowance resets at this time (scenario S5).
+      const seconds = Math.max(1, Math.ceil((error.resetsAt.getTime() - Date.now()) / 1000));
+      void reply.header('retry-after', String(seconds));
     }
 
     if (error instanceof AppError) {

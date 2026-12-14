@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { tiptapDocSchema } from '../content/tiptap';
 
 export const entryTypeSchema = z.enum(['text', 'audio', 'video', 'image']);
+export type EntryType = z.infer<typeof entryTypeSchema>;
 export const entryStatusSchema = z.enum([
   'DRAFT',
   'UPLOADING',

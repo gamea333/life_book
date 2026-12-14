@@ -22,6 +22,8 @@ export interface RateLimits {
   uploadInit: RateLimitRule;
   /** Per user: searches (each embeds the query on the API's CPU). */
   search: RateLimitRule;
+  /** Per user: Ask requests (cheap ones too; the daily AI quota caps model calls separately). */
+  ask: RateLimitRule;
 }
 
 export const DEFAULT_RATE_LIMITS: RateLimits = {
@@ -31,6 +33,7 @@ export const DEFAULT_RATE_LIMITS: RateLimits = {
   refresh: { max: 30, windowMs: 60_000 },
   uploadInit: { max: 60, windowMs: 60 * 60_000 },
   search: { max: 60, windowMs: 60_000 },
+  ask: { max: 20, windowMs: 60_000 },
 };
 
 /** Route config applying `rule`, counted per `key` (runs after authentication). */

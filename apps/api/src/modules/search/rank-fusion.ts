@@ -19,17 +19,27 @@ export interface FusedHit {
  * Ties keep the order of the first list.
  */
 export function fuseByEntry(lists: RankedHit[][], k = RRF_K): FusedHit[] {
+  return fuse(lists, (hit) => hit.entryId, k);
+}
+
+/** As `fuseByEntry`, but ranks chunks: two chunks of one entry are separate results. */
+export function fuseByChunk(lists: RankedHit[][], k = RRF_K): FusedHit[] {
+  return fuse(lists, (hit) => hit.chunkId, k);
+}
+
+function fuse(lists: RankedHit[][], keyOf: (hit: RankedHit) => string, k: number): FusedHit[] {
   const fused = new Map<string, FusedHit>();
   for (const list of lists) {
     const seen = new Set<string>();
     for (const hit of list) {
-      if (seen.has(hit.entryId)) continue;
-      seen.add(hit.entryId);
+      const key = keyOf(hit);
+      if (seen.has(key)) continue;
+      seen.add(key);
       const rank = seen.size;
-      const current = fused.get(hit.entryId);
+      const current = fused.get(key);
       if (current) current.score += 1 / (k + rank);
       else
-        fused.set(hit.entryId, {
+        fused.set(key, {
           entryId: hit.entryId,
           chunkId: hit.chunkId,
           score: 1 / (k + rank),

@@ -1,4 +1,6 @@
-import type { SearchMode, SearchResponse } from '@lifebook/shared';
+import { schema } from '@lifebook/db';
+import type { AskResponse, SearchMode, SearchResponse } from '@lifebook/shared';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bearer, signedInUser } from '../../../test/auth-helpers';
 import { createDiary, createEntry, textDoc } from '../../../test/content-helpers';
@@ -63,6 +65,10 @@ let token = '';
 beforeAll(async () => {
   const { session } = await signedInUser(app, mailer);
   token = session.accessToken;
+  await owner.db
+    .update(schema.users)
+    .set({ aiConsent: true })
+    .where(eq(schema.users.id, session.user.id));
   const diary = await createDiary(app, token);
   for (const [key, text] of Object.entries(CORPUS) as [Key, string][]) {
     const entry = await createEntry(app, token, diary.id, { content: textDoc(text) });
@@ -112,5 +118,33 @@ describe('search quality (real embedding model)', () => {
     );
     expect(hybrid).toBeGreaterThan(keyword);
     expect(hybrid).toBeGreaterThanOrEqual(0.7);
+  });
+});
+
+describe('ask evidence threshold (real embedding model, fake answer model)', () => {
+  const askQ = async (question: string) => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/v1/ask',
+      payload: { question },
+      headers: bearer(token),
+    });
+    expect(res.statusCode).toBe(200);
+    return res.json<AskResponse>();
+  };
+
+  it('finds evidence by meaning when no word is shared', async () => {
+    const funding = new Set(['investors', 'raise', 'angel'].map((k) => ids.get(k as Key)));
+    const res = await askQ('How is fundraising going?');
+    expect(res.kind).toBe('answer');
+    expect(res.citations.some((c) => funding.has(c.entryId))).toBe(true);
+  });
+
+  it('finds nothing, and calls no model, for a question far from every entry', async () => {
+    const model = services.gateway.control('gemini_flash');
+    const before = model.calls;
+    // Similarity to the closest entry is about 0.74, under MIN_SIMILARITY.
+    expect((await askQ('What is the capital of France?')).kind).toBe('not_found');
+    expect(model.calls).toBe(before);
   });
 });
