@@ -1,5 +1,6 @@
 export * from './config/load-config';
 export * from './content/tiptap';
+export * from './dates/canonical-timezone';
 export * from './dates/local-week';
 export * from './entries/entry-status';
 export * from './errors/error-codes';

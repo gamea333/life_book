@@ -15,8 +15,9 @@ const { app, mailer, services, owner, close } = await createTestApp({
 });
 afterAll(close);
 // Provider rate limits are real even with fake models; each test starts with a fresh minute.
+// Only those: the Redis is shared with other test files, whose users' quotas must stay intact.
 afterEach(async () => {
-  const limits = await services.redis.keys('ai:*');
+  const limits = await services.redis.keys('ai:limit:*');
   if (limits.length > 0) await services.redis.del(...limits);
 });
 

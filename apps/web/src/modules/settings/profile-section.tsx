@@ -1,6 +1,6 @@
 'use client';
 
-import type { MeResponse } from '@lifebook/shared';
+import { selectableTimezones, type MeResponse } from '@lifebook/shared';
 import { useState, type SyntheticEvent } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
 import { useSession } from '../auth/use-session';
 
-const TIMEZONES = Intl.supportedValuesOf('timeZone');
+const TIMEZONES = selectableTimezones();
 
 /** Name and home timezone; the timezone decides which day an entry belongs to. */
 export function ProfileSection({ user }: { user: MeResponse }) {

@@ -78,6 +78,13 @@
       "when": 1797270436413,
       "tag": "0010_account_lifecycle",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797791986064,
+      "tag": "0011_canonical_timezones",
+      "breakpoints": true
     }
   ]
 }

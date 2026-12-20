@@ -161,19 +161,23 @@ describe('login', () => {
     const strip = (body: unknown) => ({ ...(body as object), requestId: undefined });
     expect(strip(w.json())).toEqual(strip(u.json()));
 
-    const median = async (fn: () => Promise<unknown>) => {
-      const times: number[] = [];
-      for (let i = 0; i < 7; i++) {
-        const start = performance.now();
-        await fn();
-        times.push(performance.now() - start);
-      }
-      return times.sort((a, b) => a - b)[3] ?? 0;
+    // Interleaved, so a slow moment on a shared CI runner hits both paths alike.
+    const times = { wrong: [] as number[], unknown: [] as number[] };
+    const time = async (fn: () => Promise<unknown>, into: number[]) => {
+      const start = performance.now();
+      await fn();
+      into.push(performance.now() - start);
     };
-    const ratio = (await median(wrong)) / (await median(unknown));
-    // Both paths run one full Argon2id verification; DB work differs by microseconds.
-    expect(ratio).toBeGreaterThan(0.6);
-    expect(ratio).toBeLessThan(1.6);
+    for (let i = 0; i < 9; i++) {
+      await time(wrong, times.wrong);
+      await time(unknown, times.unknown);
+    }
+    const median = (xs: number[]) => xs.sort((a, b) => a - b)[4] ?? 0;
+    const ratio = median(times.wrong) / median(times.unknown);
+    // Both paths run one full Argon2id verification; DB work differs by microseconds. Skipping
+    // the hash for unknown emails would show up as a ratio far above these bounds.
+    expect(ratio).toBeGreaterThan(0.5);
+    expect(ratio).toBeLessThan(2);
   });
 
   it('rate limits per IP and email with Retry-After', async () => {

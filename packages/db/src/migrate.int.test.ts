@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
+import { selectableTimezones } from '@lifebook/shared';
 import pg from 'pg';
 import { runMigrations } from './migrate';
 import { isolatedDatabase } from '../test/isolated-database';
@@ -36,5 +37,11 @@ describe('migrations', () => {
     expect(def('chunks_embedding_index')).toMatch(/USING hnsw \(embedding vector_cosine_ops\)/);
     expect(def('chunks_tsv_index')).toMatch(/USING gin \(tsv\)/);
     expect(def('entry_insights_tags_index')).toMatch(/USING gin \(tags\)/);
+  });
+
+  it('knows every timezone the API accepts, so rollup scheduling never hits an unknown name', async () => {
+    const { rows } = await owner.query<{ name: string }>('SELECT name FROM pg_timezone_names');
+    const known = new Set(rows.map((r) => r.name));
+    expect(selectableTimezones().filter((tz) => !known.has(tz))).toEqual([]);
   });
 });
