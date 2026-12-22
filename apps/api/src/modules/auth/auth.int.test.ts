@@ -16,7 +16,8 @@ import { createTestApp, isolatedDatabase } from '../../../test/test-app';
 import { TEST_JWT_PRIVATE_KEY_PEM } from '../../../test/config';
 import { AccessTokens } from './access-tokens';
 
-const { app, mailer, owner, close } = await createTestApp({ database: await isolatedDatabase() });
+const database = await isolatedDatabase();
+const { app, mailer, owner, close } = await createTestApp({ database });
 
 // A guarded route standing in for upload init (phase 1.5), which requires a verified email.
 app.get(
@@ -147,6 +148,17 @@ describe('registration', () => {
   it('rejects a password containing the email name', async () => {
     const res = await register(app, 'aditya.mehra@example.dev', 'aditya.mehra-2026!');
     expect(res.statusCode).toBe(422);
+  });
+
+  it('is refused where new accounts are switched off, while sign-in still works', async () => {
+    const closed = await createTestApp({ database, config: { SIGN_UP: 'false' } });
+    try {
+      expect((await register(closed.app, uniqueEmail())).statusCode).toBe(404);
+      const { email } = await signedInUser(app, mailer);
+      expect((await login(closed.app, email)).statusCode).toBe(200);
+    } finally {
+      await closed.close();
+    }
   });
 });
 

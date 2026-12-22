@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { CLOUD_SEARCH } from '@/modules/search/cloud-search';
 
 export const metadata: Metadata = { title: 'Privacy and encryption' };
 
@@ -18,10 +19,7 @@ export default function PrivacyPage() {
   return (
     <main className="mx-auto grid max-w-2xl gap-6 px-4 py-10 leading-relaxed">
       <header className="grid gap-2">
-        <Link
-          href="/diaries"
-          className="text-muted-foreground text-sm underline-offset-4 hover:underline"
-        >
+        <Link href="/" className="text-muted-foreground text-sm underline-offset-4 hover:underline">
           ← Lifebook
         </Link>
         <h1 className="text-3xl font-semibold tracking-tight">How your diary is protected</h1>
@@ -66,10 +64,14 @@ export default function PrivacyPage() {
           entry for AI, it writes an audit record.
         </p>
         <p>
-          Search is different: the index is built on Lifebook’s own server and your words never
-          leave it for that. Some of what search needs is not encrypted: the word stems used for
-          keyword search, the numeric fingerprints used for finding similar passages, and the tags
-          and mood of an entry. They are only ever readable for your own account.
+          {CLOUD_SEARCH
+            ? 'Search by meaning uses AI too: with AI on, the text of your entries and what you search for also go to Google Gemini, which turns them into numeric fingerprints. With AI off, nothing is sent and search matches words only.'
+            : 'Search is different: the index is built on Lifebook’s own server and your words never leave it for that.'}
+        </p>
+        <p>
+          Some of what search needs is stored without encryption: the word stems used for keyword
+          search, the numeric fingerprints used for finding similar passages, and the tags and mood
+          of an entry. They are only ever readable for your own account.
         </p>
       </Section>
 

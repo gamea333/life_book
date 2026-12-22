@@ -14,6 +14,7 @@ import { bearer, refresh, signedInUser, WEB } from '../../../test/auth-helpers';
 import { createEntry, putEntry } from '../../../test/content-helpers';
 import { createTestApp, isolatedDatabase } from '../../../test/test-app';
 
+const WEB_PROXY_SECRET = 'a-shared-secret-of-at-least-32-characters';
 const database = await isolatedDatabase();
 const { app, mailer, owner, close } = await createTestApp({
   database,
@@ -27,7 +28,7 @@ const full = await createTestApp({
 });
 const limited = await createTestApp({
   database,
-  config: { GUEST_DEMO: 'true' },
+  config: { GUEST_DEMO: 'true', WEB_PROXY_SECRET },
   rateLimits: { guest: { max: 1, windowMs: 60_000 } },
 });
 afterAll(async () => {
@@ -106,6 +107,18 @@ describe('starting a guest demo', () => {
     expect(code(refused)).toBe('DEMO_FULL');
     expect((await start(limited.app)).statusCode).toBe(200);
     expect((await start(limited.app)).statusCode).toBe(429);
+  });
+
+  it('counts visitors behind the website one by one, if the website proves itself', async () => {
+    const via = (ip: string, secret: string) =>
+      start(limited.app, {}, { 'x-web-proxy-secret': secret, 'x-visitor-ip': ip });
+    expect((await via('203.0.113.1', WEB_PROXY_SECRET)).statusCode).toBe(200);
+    expect((await via('203.0.113.1', WEB_PROXY_SECRET)).statusCode).toBe(429);
+    expect((await via('2001:db8::2', WEB_PROXY_SECRET)).statusCode).toBe(200);
+    // Anyone else keeps their own address, which the test above has already used up.
+    await start(limited.app);
+    expect((await via('203.0.113.3', 'wrong')).statusCode).toBe(429);
+    expect((await via('not-an-ip', WEB_PROXY_SECRET)).statusCode).toBe(429);
   });
 });
 

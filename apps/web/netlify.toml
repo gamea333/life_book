@@ -1,0 +1,15 @@
+# The live website (docs/adr/0022). In Netlify, set the package directory to `apps/web` and leave the
+# base directory empty. NEXT_PUBLIC_API_URL and WEB_PROXY_SECRET are set in Netlify's dashboard.
+[build]
+  command = "pnpm --filter @lifebook/web build"
+  # Deploys use up the free allowance: skip pushes that do not change the website. The first
+  # deploy and manual retries compare a commit with itself and always build.
+  ignore = "[ \"$CACHED_COMMIT_REF\" != \"$COMMIT_REF\" ] && git diff --quiet \"$CACHED_COMMIT_REF\" \"$COMMIT_REF\" -- :/apps/web :/packages/shared :/packages/api-client :/packages/crypto :/packages/config :/package.json :/pnpm-workspace.yaml :/pnpm-lock.yaml :/.node-version"
+
+# Do not add PNPM_FLAGS=--shamefully-hoist, as Netlify's guide suggests: pnpm 12 then finds the
+# install out of date at build time and breaks it.
+# Not secret; the NEXT_PUBLIC values are compiled into the pages and must match render.yaml.
+[build.environment]
+  NEXT_PUBLIC_GUEST_DEMO = "true"
+  NEXT_PUBLIC_SIGN_UP = "false"
+  NEXT_PUBLIC_CLOUD_SEARCH = "true"

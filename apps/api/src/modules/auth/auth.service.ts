@@ -57,6 +57,8 @@ export interface AuthServiceDeps {
   appUrl: string;
   refreshTokenTtlDays: number;
   /** Guest accounts for the live demo (DEMO-1). */
+  /** Whether new accounts can be created here. */
+  signUp: boolean;
   guests: { enabled: boolean; maxAccounts: number };
   logger: FastifyBaseLogger;
 }
@@ -78,6 +80,7 @@ export class AuthService {
 
   /** Always resolves the same way whether or not the email is taken (no enumeration; scenario A1). */
   async register(input: RegisterRequest, meta: RequestMeta): Promise<void> {
+    if (!this.deps.signUp) throw new AppError('NOT_FOUND', 'New accounts are not available here');
     const email = normalizeEmail(input.email);
     assertPasswordAllowed(input.password, 'body.password', email);
     const passwordHash = await hashPassword(input.password);

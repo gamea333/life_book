@@ -2,7 +2,7 @@
 ## Complete Project Specification, Architecture & Phased Build Plan
 
 > **Working name:** Lifebook (rename freely; search-replace `lifebook`).
-> **Version:** 1.23 — December 2026 (see Changelog at the end)
+> **Version:** 1.24 — December 2026 (see Changelog at the end)
 > **Goal:** A production-grade, privacy-first, AI-assisted multi-diary platform that is **web-first now**, **mobile-app (APK) ready by design**, runs on **₹0 / free tiers**, and is strong enough to showcase on a resume.
 
 ---
@@ -171,7 +171,7 @@ Format: **ID — story** → acceptance criteria.
 ### 4.1 Accounts & Auth
 - **AUTH-1** — Sign up with email + password → password ≥ 10 chars, checked against common-password list; verification email sent; unverified users can log in but cannot upload media until verified.
 - **AUTH-2** — Sign in with Google (OAuth 2.0 + PKCE) → works for web now and mobile later; links to existing email account if verified email matches.
-- **AUTH-3** — Log in → returns access token (15 min) + refresh token (30 days, rotating). Web: refresh in httpOnly Secure SameSite=Lax cookie. Mobile: refresh in body → SecureStore.
+- **AUTH-3** — Log in → returns access token (15 min) + refresh token (30 days, rotating). Web: refresh in httpOnly Secure SameSite=Lax cookie. Mobile: refresh in body → SecureStore. The website forwards `/v1/auth/*` to the API, so the cookie is first-party wherever the API is hosted (ADR 0022).
 - **AUTH-4** — Refresh → old refresh token invalidated; reuse of an old token revokes the whole token family (theft detection).
 - **AUTH-5** — Forgot password → time-limited single-use reset link; all sessions revoked after reset.
 - **AUTH-6** — See and revoke devices ("Chrome on Windows", "Pixel 8 app").
@@ -1851,6 +1851,8 @@ OLLAMA_URL=http://ollama:11434
 EMBEDDING_MODEL=Xenova/multilingual-e5-small
 EMBEDDING_MODE=local|fake          # default: local when AI_MODE=real
 EMBEDDING_CACHE_DIR=/var/lib/lifebook/models   # mount a volume; default ~/.cache/lifebook/models
+SIGN_UP=true                       # false: no new accounts (web: NEXT_PUBLIC_SIGN_UP)
+WEB_PROXY_SECRET=                  # 32+ characters, same on API and website (ADR 0022)
 GUEST_DEMO=false                   # offer the demo without sign-up (web: NEXT_PUBLIC_GUEST_DEMO)
 GUEST_MAX_ACCOUNTS=60
 DEMO_ASK_PER_IP_PER_DAY=5
@@ -1967,6 +1969,7 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context → Decision �
 
 | Version | Date | Change |
 |---|---|---|
+| 1.24 | 2026-12-22 | Website ready for the live demo (ADR 0022): landing page, sign-in requests go through the website (`/v1/auth/*` proxy) so the refresh cookie stays first-party on free domains, `WEB_PROXY_SECRET` for per-visitor limits, waiting for a sleeping server without losing the session, `SIGN_UP` switch, privacy wording for cloud search, `apps/web/netlify.toml`. |
 | 1.23 | 2026-12-22 | Guest demo (ADR 0021) replaces the shared, pre-filled demo account: `POST /auth/guest`, `POST /demo/samples`, `users.demo_expires_at` (migration 0012), `expire_demos` job, limits for guests, error codes `DEMO_LIMIT_REACHED` and `DEMO_FULL`, `password` optional in `POST /account/delete` for guests only, `GUEST_DEMO`, `GUEST_MAX_ACCOUNTS`, `TEXT_ANALYSIS_DELAY_SECONDS`; the web recorder prefers H.264 so a small server can keep the video as it is. |
 | 1.22 | 2026-12-22 | Live demo on free hosts without a card (ADR 0020): one container for Redis, API and worker (`infra/render`, `render.yaml`); `gemini_embed` provider, `VIDEO_PROCESSING=light`, `RECOVER_JOBS_ON_START`, `SET_APP_ROLE_LOGIN`, `TRUST_PROXY_HOPS`; retired Groq and Gemini models replaced in the gateway defaults. |
 | 1.21 | 2026-12-21 | Timezones are stored under their current IANA names: the API maps the CLDR aliases browsers report (`Asia/Calcutta` → `Asia/Kolkata`) and refuses legacy links (`US/Eastern`) that Postgres images without tz legacy data reject; migration 0011 converts existing users, and a test checks Postgres knows every accepted name. |

@@ -27,6 +27,7 @@ import { summariesRoutes } from './modules/summaries/summaries.routes';
 import { transcriptsRoutes } from './modules/transcripts/transcripts.routes';
 import { uploadsRoutes } from './modules/uploads/uploads.routes';
 import { authenticatePlugin } from './plugins/authenticate';
+import { clientIpPlugin } from './plugins/client-ip';
 import { errorHandlerPlugin } from './plugins/error-handler';
 import { openApiPlugin } from './plugins/openapi';
 import { DEFAULT_RATE_LIMITS, rateLimitPlugin, type RateLimits } from './plugins/rate-limit';
@@ -75,6 +76,7 @@ export async function buildApp({
 
   await app.register(errorHandlerPlugin);
   await app.register(securityPlugin, { allowedOrigins: [config.APP_URL] });
+  await app.register(clientIpPlugin, { webProxySecret: config.WEB_PROXY_SECRET });
   await app.register(openApiPlugin, { exposeUi: config.NODE_ENV === 'development' });
   await app.register(cookie);
   await app.register(rateLimitPlugin, { redis: services.redis, nameSpace: rateLimitNamespace });
@@ -87,6 +89,7 @@ export async function buildApp({
     accessTokens: services.accessTokens,
     appUrl: config.APP_URL,
     refreshTokenTtlDays: config.REFRESH_TOKEN_TTL_DAYS,
+    signUp: config.SIGN_UP,
     guests: { enabled: config.GUEST_DEMO, maxAccounts: config.GUEST_MAX_ACCOUNTS },
     logger: app.log,
   });

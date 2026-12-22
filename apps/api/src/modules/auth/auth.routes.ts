@@ -72,11 +72,13 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (
       schema: {
         tags: ['auth'],
         summary: 'Create an account and send a verification email',
-        description: 'Responds identically whether or not the email is already registered.',
+        description:
+          'Responds identically whether or not the email is already registered. ' +
+          '404 where new accounts are switched off.',
         body: registerRequestSchema,
         response: { 202: acceptedResponseSchema },
       },
-      config: limit(rateLimits.register, (request) => request.ip),
+      config: limit(rateLimits.register, (request) => request.clientIp),
     },
     async (request, reply) => {
       await auth.register(request.body, requestMeta(request));
@@ -127,7 +129,7 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (
         body: loginRequestSchema,
         response: { 200: loginResponseSchema },
       },
-      config: limit(rateLimits.login, (request) => `${request.ip}|${emailKey(request)}`),
+      config: limit(rateLimits.login, (request) => `${request.clientIp}|${emailKey(request)}`),
     },
     async (request, reply) => {
       const session = await auth.login(request.body, requestMeta(request));
@@ -147,7 +149,7 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (
         body: guestRequestSchema,
         response: { 200: loginResponseSchema },
       },
-      config: limit(rateLimits.guest, (request) => request.ip),
+      config: limit(rateLimits.guest, (request) => request.clientIp),
     },
     async (request, reply) => {
       const session = await auth.startGuest(request.body, requestMeta(request));
@@ -166,7 +168,7 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (
         body: refreshRequestSchema,
         response: { 200: tokenResponseSchema },
       },
-      config: limit(rateLimits.refresh, (request) => request.ip),
+      config: limit(rateLimits.refresh, (request) => request.clientIp),
     },
     async (request, reply) => {
       // The cookie is honoured only for web clients: the custom header forces a CORS preflight (CSRF defence).

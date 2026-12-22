@@ -2,15 +2,17 @@
 
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Skeleton } from '@/components/ui/skeleton';
 import { useDiaries } from '@/modules/diaries/diary-queries';
 import { NewDiaryButton } from '@/modules/diaries/new-diary-button';
 import { GuestBanner } from '@/modules/guest/guest-banner';
+import { GUEST_DEMO_ENABLED } from '@/modules/guest/guest-demo-enabled';
 import { useLiveEvents } from '@/modules/live/use-live-events';
 import { AppShell } from '@/modules/shell/app-shell';
 import { HeaderTools } from '@/modules/shell/header-tools';
 import { UploadTray } from '@/modules/uploads/upload-tray';
 import { useUploadSync } from '@/modules/uploads/use-uploads';
+import { WakingNotice } from '@/modules/wake/waking-notice';
+import { SIGN_UP_ENABLED } from './sign-up-enabled';
 import { UserMenu } from './user-menu';
 import { useSession } from './use-session';
 import { VerifyEmailBanner } from './verify-email-banner';
@@ -60,6 +62,9 @@ export function SignedInShell({ children }: { children: ReactNode }) {
         // Ended by the guest or by time: nothing of the demo may stay in this browser.
         forgetLocally();
         router.replace('/try?ended=1');
+      } else if (GUEST_DEMO_ENABLED && !SIGN_UP_ENABLED) {
+        // Visitors cannot have an account here, so signing in would be a dead end.
+        router.replace('/try');
       } else {
         router.replace(`/login?next=${encodeURIComponent(pathname)}`);
       }
@@ -69,8 +74,7 @@ export function SignedInShell({ children }: { children: ReactNode }) {
   if (session.status !== 'authenticated') {
     return (
       <div className="flex min-h-dvh items-center justify-center" aria-busy="true">
-        <Skeleton className="h-6 w-40" />
-        <span className="sr-only">Loading</span>
+        <WakingNotice title="Opening your diaries" />
       </div>
     );
   }

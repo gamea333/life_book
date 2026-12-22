@@ -8,6 +8,7 @@ import { clearDrafts } from '../editor/entry-drafts';
 import { lockedKeys } from '../locked/locked-keys';
 import { uploadManager } from '../uploads/upload-manager';
 import { clearStoredUploads } from '../uploads/upload-store';
+import { waitForServer } from '../wake/wait-for-server';
 import { deviceName } from './device-name';
 import { sessionStore, type Session } from './session-store';
 
@@ -28,14 +29,17 @@ function restoreOnce(): Promise<void> {
       return;
     }
     try {
-      if (await api.auth.restore()) {
-        sessionStore.signedIn(await api.me.get());
-        return;
+      if (await waitForServer()) {
+        if (await api.auth.restore()) {
+          sessionStore.signedIn(await api.me.get());
+          return;
+        }
+        localStorage.removeItem(SESSION_HINT);
       }
     } catch {
-      // Network or server errors leave the user signed out; they can sign in again.
+      // The server could not say whether the session still exists: keep the hint, so that
+      // reloading the page tries again.
     }
-    localStorage.removeItem(SESSION_HINT);
     sessionStore.signedOut();
   })();
   return restoring;

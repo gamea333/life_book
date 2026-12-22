@@ -5,7 +5,7 @@ import { clientInfo } from './client-info';
 export function requestMeta(request: FastifyRequest): RequestMeta {
   const userAgent = request.headers['user-agent'];
   return {
-    ip: request.ip,
+    ip: request.clientIp,
     userAgent: typeof userAgent === 'string' ? userAgent.slice(0, 512) : null,
     appVersion: clientInfo(request).version,
   };

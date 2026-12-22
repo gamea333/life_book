@@ -13,6 +13,10 @@ export const apiEnvSchema = baseEnvSchema
     /** Reverse proxies in front of the API; needed to see the real client IP for rate limits. */
     TRUST_PROXY_HOPS: z.coerce.number().int().nonnegative().max(5).default(0),
     APP_URL: z.url(),
+    /** Shared with the website, whose sign-in proxy names each visitor's address (ADR 0022). */
+    WEB_PROXY_SECRET: z.string().min(32).optional(),
+    /** Whether new accounts can be created; the live demo cannot send verification emails. */
+    SIGN_UP: booleanFromEnv.default(true),
     DATABASE_URL: z.url(),
     REDIS_URL: z.url(),
     /** Ed25519 private key: a PEM file path (production) or base64-encoded PEM (local development). */

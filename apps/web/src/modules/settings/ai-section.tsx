@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
+import { CLOUD_SEARCH } from '../search/cloud-search';
 import { useDiaries, useUpdateDiary } from '../diaries/diary-queries';
 import { useSettings, useUpdateSettings } from './settings-queries';
 
@@ -57,8 +58,11 @@ export function AiSection() {
           their models.
         </p>
         <p>
-          Search runs on Lifebook’s own server and never sends your words anywhere. With AI off,
-          your diary still works: recordings play, and you can write, search and export as usual.{' '}
+          {CLOUD_SEARCH
+            ? 'With AI on, Google Gemini also receives your entries and your searches, to find passages by meaning. With AI off, nothing is sent and search matches words only.'
+            : 'Search runs on Lifebook’s own server and never sends your words anywhere.'}{' '}
+          Without AI your diary still works: recordings play, and you can write, search and export
+          as usual.{' '}
           <Link href="/privacy" className="underline underline-offset-4">
             How your data is protected
           </Link>

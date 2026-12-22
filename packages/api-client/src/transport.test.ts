@@ -72,6 +72,33 @@ describe('Transport', () => {
     expect(transport.hasAccessToken).toBe(false);
   });
 
+  it.each([429, 502, 503])('keeps the session when refresh answers %i', async (status) => {
+    const { transport, onSessionExpired } = transportWith((url) =>
+      url === '/v1/auth/refresh' ? json(status, {}) : json(401, {}),
+    );
+    await transport.setTokens(tokens(1));
+
+    await expect(transport.request('GET', '/v1/me')).rejects.toMatchObject({ status });
+    expect(onSessionExpired).not.toHaveBeenCalled();
+    expect(transport.hasAccessToken).toBe(true);
+  });
+
+  it('sends only auth requests to the auth origin', async () => {
+    const urls: string[] = [];
+    const transport = new Transport({
+      baseUrl: 'https://api.test',
+      authBaseUrl: 'https://web.test',
+      client: 'web/0.0.0',
+      fetch: ((url: URL) => {
+        urls.push(url.href);
+        return Promise.resolve(json(200, tokens(1)));
+      }) as unknown as typeof fetch,
+    });
+    await transport.refresh();
+    await transport.request('GET', '/v1/me');
+    expect(urls).toEqual(['https://web.test/v1/auth/refresh', 'https://api.test/v1/me']);
+  });
+
   it('exposes problem codes and field errors', async () => {
     const { transport } = transportWith(() =>
       json(

@@ -23,7 +23,13 @@ services:
       # Visitors wait to see an entry analysed, so start soon after they stop typing.
       - key: TEXT_ANALYSIS_DELAY_SECONDS
         value: '15'
+      # No email here, so no accounts: visitors are guests.
+      - key: SIGN_UP
+        value: 'false'
       - key: APP_URL
+        sync: false
+      # The same value as on Netlify, whose sign-in proxy names each visitor (ADR 0022).
+      - key: WEB_PROXY_SECRET
         sync: false
       # Neon: the owner URL runs migrations; the app URL uses the restricted lifebook_app role.
       - key: DATABASE_OWNER_URL

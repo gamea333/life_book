@@ -4,11 +4,13 @@ import { isApiError } from '@lifebook/api-client';
 import { GUEST_LIMITS } from '@lifebook/shared';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { authErrorMessage } from '../auth/error-messages';
 import { useSession } from '../auth/use-session';
+import { waitForServer } from '../wake/wait-for-server';
+import { WakingNotice } from '../wake/waking-notice';
 
 function startErrorMessage(error: unknown): string {
   if (isApiError(error, 'DEMO_FULL'))
@@ -20,15 +22,25 @@ function startErrorMessage(error: unknown): string {
 
 /** DEMO-1: explains the demo and what AI means for the visitor's words, then starts it. */
 export function StartDemoForm() {
-  const { startGuest } = useSession();
+  const { session, startGuest } = useSession();
   const ended = useSearchParams().has('ended');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Wake a sleeping server while the visitor reads.
+  useEffect(() => {
+    void waitForServer();
+  }, []);
 
   const start = async (aiConsent: boolean) => {
     setBusy(true);
     setError(null);
     try {
+      if (!(await waitForServer())) {
+        setError('The demo server isn’t answering. Please try again in a few minutes.');
+        setBusy(false);
+        return;
+      }
       // The page redirects to the diaries as soon as the session exists.
       await startGuest({ aiConsent });
     } catch (e) {
@@ -36,6 +48,10 @@ export function StartDemoForm() {
       setBusy(false);
     }
   };
+
+  if (busy) return <WakingNotice title="Starting your demo" />;
+  // A visitor who comes back may still have a demo; the page then goes on to it.
+  const checking = session.status === 'loading';
 
   return (
     <div className="grid gap-4 text-sm">
@@ -61,10 +77,10 @@ export function StartDemoForm() {
           How your data is protected
         </Link>
       </p>
-      <Button disabled={busy} onClick={() => void start(true)}>
-        {busy ? 'Starting…' : 'Agree and start with AI'}
+      <Button disabled={checking} onClick={() => void start(true)}>
+        Agree and start with AI
       </Button>
-      <Button variant="outline" disabled={busy} onClick={() => void start(false)}>
+      <Button variant="outline" disabled={checking} onClick={() => void start(false)}>
         Start without AI
       </Button>
     </div>

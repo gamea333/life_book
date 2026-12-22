@@ -31,11 +31,12 @@ test.describe('auth', () => {
     await expect(page).toHaveURL(/\/login\?next=%2Fdiaries$/);
   });
 
-  test('refreshes an expired access token transparently', async ({ page, request }) => {
+  test('refreshes an expired access token transparently', async ({ page, request, baseURL }) => {
     const email = await createVerifiedUser(request);
     const refreshes: number[] = [];
     page.on('response', (response) => {
-      if (response.url() === `${API_URL}/v1/auth/refresh`) refreshes.push(response.status());
+      if (response.url() === `${String(baseURL)}/v1/auth/refresh`)
+        refreshes.push(response.status());
     });
     await signIn(page, email);
 

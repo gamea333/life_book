@@ -3,6 +3,11 @@ import { ApiError } from './api-error';
 
 export interface TransportOptions {
   baseUrl: string;
+  /**
+   * Where `/v1/auth/*` requests go, if not to `baseUrl`. The web app sends them to its own origin,
+   * so the refresh cookie is first-party wherever the API is hosted.
+   */
+  authBaseUrl?: string;
   /** Sent as `X-Client`, e.g. `web/0.1.0` (web clients get the refresh token as an httpOnly cookie). */
   client: string;
   /** Mobile only: the stored refresh token. Web clients rely on the cookie and omit this. */
@@ -49,7 +54,11 @@ export class Transport {
     this.#accessToken = null;
   }
 
-  /** Exchanges the refresh token for a new access token. Concurrent calls share one request. */
+  /**
+   * Exchanges the refresh token for a new access token. Concurrent calls share one request.
+   * False means the session is over; throws when the server could not answer, which says nothing
+   * about the session.
+   */
   refresh(): Promise<boolean> {
     this.#refreshing ??= this.#doRefresh().finally(() => {
       this.#refreshing = null;
@@ -98,6 +107,7 @@ export class Transport {
       refreshToken ? { body: { refreshToken } } : {},
       false,
     );
+    if (response.status === 429 || response.status >= 500) return this.#parse<never>(response);
     if (!response.ok) {
       this.clearTokens();
       return false;
@@ -107,7 +117,8 @@ export class Transport {
   }
 
   #send(method: string, path: string, options: RequestOptions, auth: boolean): Promise<Response> {
-    const url = new URL(path, this.options.baseUrl);
+    const { baseUrl, authBaseUrl = baseUrl } = this.options;
+    const url = new URL(path, path.startsWith('/v1/auth/') ? authBaseUrl : baseUrl);
     for (const [key, value] of Object.entries(options.query ?? {}))
       url.searchParams.set(key, value);
     const headers: Record<string, string> = {

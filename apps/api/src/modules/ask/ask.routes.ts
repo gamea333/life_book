@@ -43,7 +43,7 @@ export const askRoutes: FastifyPluginAsyncZod<AskRoutesOptions> = async (
     async (request) => {
       const { userId } = authOf(request);
       const cipher = await userCipher(keyService, userId);
-      return ask(deps, { userId, ip: request.ip }, cipher, request.body);
+      return ask(deps, { userId, ip: request.clientIp }, cipher, request.body);
     },
   );
 
