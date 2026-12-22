@@ -20,6 +20,13 @@ describe('validateCitations', () => {
     });
   });
 
+  it('reads the brackets some models use instead', () => {
+    expect(validateCitations('It was in May【2】.', 2)).toEqual({
+      text: 'It was in May[2].',
+      cited: [2],
+    });
+  });
+
   it('leaves other brackets alone', () => {
     expect(validateCitations('A list [a] and [1].', 1)).toEqual({
       text: 'A list [a] and [1].',

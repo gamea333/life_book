@@ -9,6 +9,8 @@ export function validateCitations(
 ): { text: string; cited: number[] } {
   const cited: number[] = [];
   const text = answer
+    // Some models write 【1】 for [1].
+    .replace(/【(\d+(?:\s*,\s*\d+)*)】/g, '[$1]')
     .replace(/\[(\d+(?:\s*,\s*\d+)*)\]/g, (_, group: string) => {
       const valid = group
         .split(',')
