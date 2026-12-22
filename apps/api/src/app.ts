@@ -8,6 +8,7 @@ import { accountRoutes } from './modules/account/account.routes';
 import { aiRoutes } from './modules/ai/ai.routes';
 import { authRoutes } from './modules/auth/auth.routes';
 import { AuthService } from './modules/auth/auth.service';
+import { demoRoutes } from './modules/demo/demo.routes';
 import { devicesRoutes } from './modules/devices/devices.routes';
 import { diariesRoutes } from './modules/diaries/diaries.routes';
 import { entriesRoutes } from './modules/entries/entries.routes';
@@ -86,6 +87,7 @@ export async function buildApp({
     accessTokens: services.accessTokens,
     appUrl: config.APP_URL,
     refreshTokenTtlDays: config.REFRESH_TOKEN_TTL_DAYS,
+    guests: { enabled: config.GUEST_DEMO, maxAccounts: config.GUEST_MAX_ACCOUNTS },
     logger: app.log,
   });
   app.decorate('authService', auth);
@@ -113,6 +115,7 @@ export async function buildApp({
       await v1.register(aiRoutes, { gateway: services.gateway });
       await v1.register(devicesRoutes, { db, auth });
       const content = { db, keyService: services.keyService };
+      await v1.register(demoRoutes, content);
       await v1.register(diariesRoutes, content);
       await v1.register(entriesRoutes, content);
       await v1.register(transcriptsRoutes, content);

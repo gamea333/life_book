@@ -8,6 +8,7 @@ import { ObjectStore } from '@lifebook/storage';
 import { Redis } from 'ioredis';
 import { loadWorkerConfig } from './config';
 import { DeleteAccountProcessor } from './jobs/account/delete-account';
+import { ExpireDemosProcessor } from './jobs/account/expire-demos';
 import { ExpireExportsProcessor } from './jobs/account/expire-exports';
 import { ExportAccountProcessor } from './jobs/account/export-account';
 import { AnalyzeEntryProcessor } from './jobs/analyze-entry/analyze-entry';
@@ -95,7 +96,10 @@ async function main() {
     queues,
     new RedisLiveEventPublisher(producerRedis),
     logger,
-    { intervalMs: config.OUTBOX_POLL_MS },
+    {
+      intervalMs: config.OUTBOX_POLL_MS,
+      textAnalysisDebounceMs: config.TEXT_ANALYSIS_DELAY_SECONDS * 1000,
+    },
   );
   relay.start();
 
@@ -119,6 +123,7 @@ async function main() {
       new PurgeDeletedProcessor(deps, store),
       new ExportAccountProcessor(deps, { store, keys: keyService }),
       new DeleteAccountProcessor(deps, store),
+      new ExpireDemosProcessor(deps),
       new ExpireExportsProcessor(deps, store),
       new ExpireUploadsProcessor(deps, store),
       new ReapStuckProcessor(deps, queues),

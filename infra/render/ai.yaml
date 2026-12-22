@@ -2,3 +2,10 @@
 # The local search model does not fit in 512 MB, so Gemini makes the search vectors.
 routes:
   embed: [gemini_embed]
+# Allowances per visitor per day: guests of the demo share small free budgets (ADR 0021).
+userQuotas:
+  ask: 10
+  reanalyze: 3
+  regenerate_summary: 3
+  audio_minutes: 10
+  video_minutes: 10

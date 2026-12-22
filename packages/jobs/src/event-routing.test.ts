@@ -55,6 +55,13 @@ describe('event routing', () => {
     expect(second?.debounce?.key).toBe(first?.debounce?.key);
   });
 
+  it('waits a shorter time for text analysis when told to', () => {
+    const [job] = jobsForEvent({ type: 'entry.text_changed', entryId, userId }, 12, {
+      textAnalysisDebounceMs: 15_000,
+    });
+    expect(job?.debounce?.delayMs).toBe(15_000);
+  });
+
   it('indexes an entry once its analysis stage ends, folding close announcements', () => {
     const [job] = jobsForEvent({ type: 'entry.analyzed', entryId, userId }, 14);
     expect(job).toEqual({

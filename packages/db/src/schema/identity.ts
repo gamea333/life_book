@@ -20,25 +20,36 @@ import {
   userStatus,
 } from './enums';
 
-export const users = pgTable('users', {
-  id: id(),
-  email: citext().notNull().unique(),
-  emailVerifiedAt: timestamp({ withTimezone: true }),
-  /** Null for OAuth-only accounts. */
-  passwordHash: text(),
-  displayName: text().notNull(),
-  /** IANA timezone, e.g. Asia/Kolkata. */
-  timezone: text().notNull().default('UTC'),
-  locale: text().notNull().default('en'),
-  status: userStatus().notNull().default('active'),
-  aiConsent: boolean().notNull().default(false),
-  aiConsentAt: timestamp({ withTimezone: true }),
-  storageUsedBytes: bigint({ mode: 'number' }).notNull().default(0),
-  isDemo: boolean().notNull().default(false),
-  deletedAt: timestamp({ withTimezone: true }),
-  createdAt: createdAt(),
-  updatedAt: updatedAt(),
-});
+export const users = pgTable(
+  'users',
+  {
+    id: id(),
+    email: citext().notNull().unique(),
+    emailVerifiedAt: timestamp({ withTimezone: true }),
+    /** Null for OAuth-only accounts. */
+    passwordHash: text(),
+    displayName: text().notNull(),
+    /** IANA timezone, e.g. Asia/Kolkata. */
+    timezone: text().notNull().default('UTC'),
+    locale: text().notNull().default('en'),
+    status: userStatus().notNull().default('active'),
+    aiConsent: boolean().notNull().default(false),
+    aiConsentAt: timestamp({ withTimezone: true }),
+    storageUsedBytes: bigint({ mode: 'number' }).notNull().default(0),
+    /** A guest trying the live demo without signing up (DEMO-1). */
+    isDemo: boolean().notNull().default(false),
+    /** Guests only: sign-in stops here and the account is deleted soon after (DEMO-4). */
+    demoExpiresAt: timestamp({ withTimezone: true }),
+    deletedAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('users_demo_expires_at')
+      .on(t.demoExpiresAt)
+      .where(sql`${t.isDemo}`),
+  ],
+);
 
 export const oauthAccounts = pgTable(
   'oauth_accounts',

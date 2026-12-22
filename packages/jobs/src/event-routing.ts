@@ -3,18 +3,27 @@ import type { ServerEvent } from '@lifebook/shared';
 import { jobId } from './job-names';
 import type { JobRequest } from './job-queues';
 
-/** Text entries are analysed once typing has paused this long (docs/SPEC.md Section 15.3). */
 /** Indexing waits briefly so several `entry.analyzed` events for one entry run it once. */
 export const INDEX_DEBOUNCE_MS = 5_000;
 
+/** Text entries are analysed once typing has paused this long (docs/SPEC.md Section 15.3). */
 export const TEXT_ANALYSIS_DEBOUNCE_MS = 2 * 60_000;
+
+export interface RoutingOptions {
+  /** Shorter where visitors wait to see their entry analysed (the live demo). */
+  textAnalysisDebounceMs?: number;
+}
 
 /**
  * Background jobs caused by a domain event (`eventId` is its outbox row id). Job ids derive from
  * the event, so relaying the same event twice enqueues each job once while it is still in the queue; processors also check
  * entry state before acting, which covers jobs already removed from Redis.
  */
-export function jobsForEvent(event: OutboxEvent, eventId: number): JobRequest[] {
+export function jobsForEvent(
+  event: OutboxEvent,
+  eventId: number,
+  { textAnalysisDebounceMs = TEXT_ANALYSIS_DEBOUNCE_MS }: RoutingOptions = {},
+): JobRequest[] {
   switch (event.type) {
     case 'media.uploaded':
       return [
@@ -49,7 +58,7 @@ export function jobsForEvent(event: OutboxEvent, eventId: number): JobRequest[] 
           data: { entryId: event.entryId, userId: event.userId },
           debounce: {
             key: jobId('analyze_entry', event.entryId, 'debounce'),
-            delayMs: TEXT_ANALYSIS_DEBOUNCE_MS,
+            delayMs: textAnalysisDebounceMs,
           },
         },
       ];

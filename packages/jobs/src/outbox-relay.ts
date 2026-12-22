@@ -1,7 +1,7 @@
 import { schema, type Database, type OutboxEvent } from '@lifebook/db';
 import { SpanStatusCode, trace } from '@opentelemetry/api';
 import { asc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { jobsForEvent, liveEventFor } from './event-routing';
+import { jobsForEvent, liveEventFor, type RoutingOptions } from './event-routing';
 import type { JobRequest } from './job-queues';
 import type { LiveEventPublisher } from './live-events';
 
@@ -25,7 +25,7 @@ export interface RelayResult {
   error?: Error;
 }
 
-export interface RelayOptions {
+export interface RelayOptions extends RoutingOptions {
   batchSize?: number;
   /** Per-row limit on Redis calls, so a hung Redis cannot hold the transaction open. */
   timeoutMs?: number;
@@ -57,7 +57,7 @@ export async function relayOutbox(
   db: Database,
   queues: JobEnqueuer,
   publisher: LiveEventPublisher,
-  { batchSize = 100, timeoutMs = 5_000 }: RelayOptions = {},
+  { batchSize = 100, timeoutMs = 5_000, ...routing }: RelayOptions = {},
 ): Promise<RelayResult> {
   return db.transaction(async (tx) => {
     const {
@@ -82,7 +82,7 @@ export async function relayOutbox(
       try {
         await tracer.startActiveSpan(`outbox ${event.type}`, async (span) => {
           try {
-            for (const job of jobsForEvent(event, row.id)) {
+            for (const job of jobsForEvent(event, row.id, routing)) {
               await withTimeout(queues.enqueue(job), timeoutMs);
             }
             const live = liveEventFor(event);

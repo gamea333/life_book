@@ -1,6 +1,6 @@
 'use client';
 
-import { LaptopIcon, LogOutIcon } from 'lucide-react';
+import { LaptopIcon, LogOutIcon, SettingsIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,7 @@ import { useSession } from './use-session';
 export function UserMenu({ user }: { user: MeResponse }) {
   const { logout } = useSession();
   const router = useRouter();
+  const guest = user.demoExpiresAt !== null;
   const initial = user.displayName.trim().charAt(0).toUpperCase() || '?';
 
   return (
@@ -34,24 +35,36 @@ export function UserMenu({ user }: { user: MeResponse }) {
           <span className="text-foreground block truncate text-sm font-medium">
             {user.displayName}
           </span>
-          <span className="block truncate">{user.email}</span>
+          <span className="block truncate">{guest ? 'Demo, no account' : user.email}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link href="/settings/devices">
-            <LaptopIcon aria-hidden />
-            Devices
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onSelect={async () => {
-            await logout();
-            router.replace('/login');
-          }}
-        >
-          <LogOutIcon aria-hidden />
-          Sign out
-        </DropdownMenuItem>
+        {guest ? (
+          // Signing out would lock the guest out of the demo, so Settings offers to end it.
+          <DropdownMenuItem asChild>
+            <Link href="/settings">
+              <SettingsIcon aria-hidden />
+              Settings
+            </Link>
+          </DropdownMenuItem>
+        ) : (
+          <>
+            <DropdownMenuItem asChild>
+              <Link href="/settings/devices">
+                <LaptopIcon aria-hidden />
+                Devices
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={async () => {
+                await logout();
+                router.replace('/login');
+              }}
+            >
+              <LogOutIcon aria-hidden />
+              Sign out
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

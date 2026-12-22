@@ -1,9 +1,18 @@
-import { MEDIA_LIMITS, isAllowedMimeType, type MediaEntryType } from '@lifebook/shared';
+import { isAllowedMimeType, type MediaEntryType, type MediaLimit } from '@lifebook/shared';
 
-/** Recorder formats to try, best first. Chromium and Firefox record WebM; Safari records MP4. */
+/**
+ * Recorder formats to try, best first. H.264 video comes first because the server can keep it as
+ * it is; browsers without it record WebM, which has to be converted.
+ */
 const RECORDER_MIME_TYPES: Record<MediaEntryType, readonly string[]> = {
   audio: ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'],
-  video: ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'],
+  video: [
+    'video/mp4;codecs=avc1.42E01F,mp4a.40.2',
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm',
+    'video/mp4',
+  ],
 };
 
 /** The first format this browser can record that the server accepts, or null. */
@@ -44,8 +53,13 @@ export type FileCheck =
 
 const megabytes = (bytes: number) => `${String(Math.round(bytes / (1024 * 1024)))} MB`;
 
+export type MediaLimits = Record<MediaEntryType, MediaLimit>;
+
 /** Whether a chosen file can become a voice or video entry (ENT-3..5), before uploading it. */
-export function checkMediaFile(file: { type: string; size: number }): FileCheck {
+export function checkMediaFile(
+  file: { type: string; size: number },
+  limits: MediaLimits,
+): FileCheck {
   const kind = file.type.split('/')[0];
   const type: MediaEntryType | null =
     kind === 'audio' ? 'audio' : kind === 'video' ? 'video' : null;
@@ -55,7 +69,7 @@ export function checkMediaFile(file: { type: string; size: number }): FileCheck 
       message: 'Choose an audio file (MP3, M4A, WAV, WebM, Ogg) or a video (MP4, MOV, WebM).',
     };
   }
-  const limit = MEDIA_LIMITS[type];
+  const limit = limits[type];
   if (file.size > limit.maxBytes) {
     return {
       ok: false,
@@ -67,8 +81,12 @@ export function checkMediaFile(file: { type: string; size: number }): FileCheck 
 }
 
 /** A reason a known duration is over the limit for its type, or null. */
-export function durationProblem(type: MediaEntryType, seconds: number | undefined): string | null {
-  const max = MEDIA_LIMITS[type].maxDurationSeconds;
+export function durationProblem(
+  type: MediaEntryType,
+  seconds: number | undefined,
+  limits: MediaLimits,
+): string | null {
+  const max = limits[type].maxDurationSeconds;
   if (seconds === undefined || seconds <= max) return null;
   return `That ${type === 'audio' ? 'recording' : 'video'} is ${formatDuration(seconds)} long; the limit is ${formatDuration(max)}.`;
 }

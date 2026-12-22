@@ -1,4 +1,4 @@
-import { MEDIA_LIMITS, type MediaEntryType } from '@lifebook/shared';
+import type { MediaEntryType, MediaLimit } from '@lifebook/shared';
 import { PermanentJobError } from '../../runtime/job-errors';
 
 /** What ffprobe found in a file (see ffprobe.ts). */
@@ -37,9 +37,11 @@ export const MIN_DURATION_SECONDS = 0.1;
 /** Slack over the limit for clients that measure their own duration slightly differently. */
 export const DURATION_TOLERANCE_SECONDS = 1;
 
-/** Seconds of input worth transcoding for this type: the limit plus slack, so long files stop early. */
-export function transcodeWindowSeconds(type: MediaEntryType): number {
-  return MEDIA_LIMITS[type].maxDurationSeconds + DURATION_TOLERANCE_SECONDS + 9;
+type LengthLimit = Pick<MediaLimit, 'maxDurationSeconds'>;
+
+/** Seconds of input worth transcoding: the limit plus slack, so long files stop early. */
+export function transcodeWindowSeconds({ maxDurationSeconds }: LengthLimit): number {
+  return maxDurationSeconds + DURATION_TOLERANCE_SECONDS + 9;
 }
 
 /**
@@ -47,7 +49,7 @@ export function transcodeWindowSeconds(type: MediaEntryType): number {
  * codec. The container was already checked by sniffing; the duration is checked here when the
  * file states it and again on the transcoded result (assertDuration).
  */
-export function validateProbe(probe: MediaProbe, type: MediaEntryType): void {
+export function validateProbe(probe: MediaProbe, type: MediaEntryType, limit: LengthLimit): void {
   if (type === 'video') {
     if (!probe.video)
       throw new PermanentJobError('MEDIA_INVALID', 'A video entry needs a video stream');
@@ -70,17 +72,21 @@ export function validateProbe(probe: MediaProbe, type: MediaEntryType): void {
       `Audio codec ${probe.audio.codec} is not supported`,
     );
   }
-  if (probe.durationSeconds !== null) assertDuration(probe.durationSeconds, type);
+  if (probe.durationSeconds !== null) assertDuration(probe.durationSeconds, type, limit);
 }
 
-export function assertDuration(durationSeconds: number, type: MediaEntryType): void {
+export function assertDuration(
+  durationSeconds: number,
+  type: MediaEntryType,
+  { maxDurationSeconds }: LengthLimit,
+): void {
   if (!Number.isFinite(durationSeconds) || durationSeconds < MIN_DURATION_SECONDS) {
     throw new PermanentJobError('MEDIA_INVALID', 'The recording is empty');
   }
-  if (durationSeconds > MEDIA_LIMITS[type].maxDurationSeconds + DURATION_TOLERANCE_SECONDS) {
+  if (durationSeconds > maxDurationSeconds + DURATION_TOLERANCE_SECONDS) {
     throw new PermanentJobError(
       'MEDIA_TOO_LONG',
-      `A ${type} entry can be at most ${String(MEDIA_LIMITS[type].maxDurationSeconds / 60)} minutes`,
+      `A ${type} entry can be at most ${String(maxDurationSeconds)} seconds`,
     );
   }
 }

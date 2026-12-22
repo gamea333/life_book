@@ -1,5 +1,6 @@
-import type { KeyService } from '@lifebook/crypto';
+import { UserCipher, type KeyService } from '@lifebook/crypto';
 import {
+  countDemoUsers,
   findEmailToken,
   findRefreshToken,
   findUserByEmail,
@@ -10,7 +11,10 @@ import {
 } from '@lifebook/db';
 import {
   AppError,
+  GUEST_LIMITS,
+  putDiaryRequestSchema,
   type DeviceInput,
+  type GuestRequest,
   type LoginRequest,
   type MeResponse,
   type RegisterRequest,
@@ -19,6 +23,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import type { FastifyBaseLogger } from 'fastify';
 import { v7 as uuidv7 } from 'uuid';
 import type { EmailMessage, Mailer } from '../../lib/mailer';
+import { putDiary } from '../diaries/diaries.service';
 import { getMe } from '../me/me.service';
 import type { AccessTokens, SignedAccessToken } from './access-tokens';
 import { passwordResetEmail, registrationAttemptEmail, verificationEmail } from './emails';
@@ -51,6 +56,8 @@ export interface AuthServiceDeps {
   accessTokens: AccessTokens;
   appUrl: string;
   refreshTokenTtlDays: number;
+  /** Guest accounts for the live demo (DEMO-1). */
+  guests: { enabled: boolean; maxAccounts: number };
   logger: FastifyBaseLogger;
 }
 
@@ -170,6 +177,61 @@ export class AuthService {
   }
 
   /**
+   * DEMO-1: signs a visitor in to a new, empty account of their own, without email or password.
+   * It stops working and is deleted after a day. Refused while too many guests are stored.
+   */
+  async startGuest(
+    input: GuestRequest,
+    meta: RequestMeta,
+  ): Promise<IssuedSession & { user: MeResponse }> {
+    const { db, guests, keyService } = this.deps;
+    if (!guests.enabled) throw new AppError('NOT_FOUND', 'The demo is not available here');
+    if ((await countDemoUsers(db)) >= guests.maxAccounts) throw new AppError('DEMO_FULL');
+
+    const userId = uuidv7();
+    const now = new Date();
+    const demoExpiresAt = new Date(now.getTime() + GUEST_LIMITS.lifetimeHours * 60 * 60 * 1000);
+    const result = await withUser(db, userId, async (tx) => {
+      await tx.insert(users).values({
+        id: userId,
+        // Never shown and never mailed: `.invalid` cannot exist (RFC 2606).
+        email: `guest-${userId}@guest.lifebook.invalid`,
+        emailVerifiedAt: now,
+        displayName: 'Guest',
+        timezone: input.timezone,
+        aiConsent: input.aiConsent,
+        aiConsentAt: input.aiConsent ? now : null,
+        isDemo: true,
+        demoExpiresAt,
+      });
+      const { stored, keys } = keyService.createUserKey(userId);
+      await tx.insert(userKeys).values({ userId, ...stored });
+      await putDiary(
+        tx,
+        new UserCipher(userId, keys),
+        userId,
+        uuidv7(),
+        putDiaryRequestSchema.parse({ name: 'My diary', template: 'personal', aiEnabled: true }),
+      );
+      const deviceId = await this.#createDevice(tx, userId, input.device, meta);
+      const refresh = await this.#insertRefreshToken(
+        tx,
+        { userId, deviceId, familyId: uuidv7(), parentId: null },
+        meta,
+        demoExpiresAt,
+      );
+      await this.#audit(tx, userId, 'guest_started', meta, {
+        targetType: 'device',
+        targetId: deviceId,
+      });
+      return { deviceId, refresh, user: await getMe(tx, userId) };
+    });
+
+    const access = await this.deps.accessTokens.sign({ userId, deviceId: result.deviceId });
+    return { access, ...result.refresh, user: result.user };
+  }
+
+  /**
    * Rotates a refresh token. Presenting an already-rotated token outside the grace window is treated
    * as theft: the whole token family is revoked (docs/SPEC.md AUTH-4).
    */
@@ -180,12 +242,17 @@ export class AuthService {
 
     const outcome = await withUser(this.deps.db, record.userId, async (tx) => {
       const [session] = await tx
-        .select({ deviceRevokedAt: devices.revokedAt, status: users.status })
+        .select({
+          deviceRevokedAt: devices.revokedAt,
+          status: users.status,
+          demoExpiresAt: users.demoExpiresAt,
+        })
         .from(devices)
         .innerJoin(users, eq(users.id, devices.userId))
         .where(eq(devices.id, record.deviceId));
       if (!session || session.deviceRevokedAt || session.status !== 'active')
         return { kind: 'denied' } as const;
+      if (session.demoExpiresAt && session.demoExpiresAt <= now) return { kind: 'denied' } as const;
 
       const claimed = await tx
         .update(refreshTokens)
@@ -232,6 +299,7 @@ export class AuthService {
           parentId: record.id,
         },
         meta,
+        session.demoExpiresAt,
       );
       await tx.update(devices).set({ lastSeenAt: now }).where(eq(devices.id, record.deviceId));
       return { kind: 'rotated', refresh } as const;
@@ -342,11 +410,12 @@ export class AuthService {
     tx: Transaction,
     ids: { userId: string; deviceId: string; familyId: string; parentId: string | null },
     meta: RequestMeta,
+    /** A guest's session never outlives the demo. */
+    notAfter: Date | null = null,
   ): Promise<{ refreshToken: string; refreshExpiresAt: Date }> {
     const refreshToken = generateOpaqueToken();
-    const refreshExpiresAt = new Date(
-      Date.now() + this.deps.refreshTokenTtlDays * 24 * 60 * 60 * 1000,
-    );
+    const ttlEnd = Date.now() + this.deps.refreshTokenTtlDays * 24 * 60 * 60 * 1000;
+    const refreshExpiresAt = new Date(Math.min(ttlEnd, notAfter?.getTime() ?? ttlEnd));
     await tx.insert(refreshTokens).values({
       ...ids,
       tokenHash: hashOpaqueToken(refreshToken),

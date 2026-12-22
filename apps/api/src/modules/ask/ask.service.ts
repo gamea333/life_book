@@ -576,7 +576,7 @@ function clockTime(seconds: number): string {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** Demo accounts share one login, so their model calls are capped per IP per day (DEMO-2). */
+/** Starting the demo again gives a fresh account, so guests are also capped per IP (DEMO-2). */
 async function chargeDemoAsk(deps: AskDeps, ip: string, now: Date): Promise<void> {
   const key = `ask-demo:${ip}:${now.toISOString().slice(0, 10)}`;
   const used = await deps.redis.incr(key);

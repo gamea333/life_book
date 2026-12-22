@@ -11,6 +11,7 @@ export const ERROR_CODES = {
   FORBIDDEN: 403,
   DIARY_LOCKED: 403,
   AI_CONSENT_REQUIRED: 403,
+  DEMO_LIMIT_REACHED: 403,
   NOT_FOUND: 404,
   VERSION_CONFLICT: 409,
   EMAIL_TAKEN: 409,
@@ -34,6 +35,7 @@ export const ERROR_CODES = {
   AI_OUTPUT_INVALID: 502,
   AI_UNAVAILABLE: 503,
   SERVICE_STORAGE_LIMITED: 503,
+  DEMO_FULL: 503,
 } as const satisfies Record<string, number>;
 
 export type ErrorCode = keyof typeof ERROR_CODES;

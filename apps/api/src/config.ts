@@ -34,7 +34,11 @@ export const apiEnvSchema = baseEnvSchema
     USER_STORAGE_QUOTA_MB: z.coerce.number().int().positive().default(500),
     /** Keep-alive comment interval on `GET /events`; each one re-checks the session. */
     EVENTS_HEARTBEAT_SECONDS: z.coerce.number().positive().max(300).default(25),
-    /** Ask questions a demo account may send to the model per IP per day (DEMO-2). */
+    /** Let visitors try the app as guests, without signing up (DEMO-1). */
+    GUEST_DEMO: booleanFromEnv.default(false),
+    /** Guest accounts stored at once; each may hold GUEST_LIMITS.storageBytes of recordings. */
+    GUEST_MAX_ACCOUNTS: z.coerce.number().int().positive().default(60),
+    /** Ask questions guests may send to the model per IP per day (DEMO-2). */
     DEMO_ASK_PER_IP_PER_DAY: z.coerce.number().int().nonnegative().default(5),
   })
   .refine((env) => env.JWT_PRIVATE_KEY_PATH ?? env.JWT_PRIVATE_KEY, {

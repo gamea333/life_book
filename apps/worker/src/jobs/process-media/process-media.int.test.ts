@@ -100,7 +100,7 @@ afterAll(async () => {
 });
 
 /** A user whose recording sits in the inbox, exactly as upload completion leaves it. */
-async function submit(fixture: Fixture, { aiEnabled = true } = {}) {
+async function submit(fixture: Fixture, { aiEnabled = true, isDemo = false } = {}) {
   const entry = await insertTestEntry(owner.db, { type: fixture.type, aiEnabled });
   const { userId, entryId } = entry;
   const { stored } = keyService.createUserKey(userId);
@@ -132,7 +132,7 @@ async function submit(fixture: Fixture, { aiEnabled = true } = {}) {
     status: 'completed',
     expiresAt: new Date(Date.now() + 3_600_000),
   });
-  await owner.db.update(users).set({ storageUsedBytes: size }).where(eq(users.id, userId));
+  await owner.db.update(users).set({ storageUsedBytes: size, isDemo }).where(eq(users.id, userId));
   await queues.enqueue({
     name: 'process_media',
     id: jobId('process_media', entryId, uploadId),
@@ -339,6 +339,19 @@ describe('process_media', () => {
     });
     await expect.poll(() => store.objectSize(sent.storageKey)).toBeNull();
     await workDirIsEmpty();
+  });
+
+  it('holds guests of the demo to one minute, whatever length the client declared', async () => {
+    const file = join(scratch, 'guest.wav');
+    spawnSync('ffmpeg', [
+      ...['-nostdin', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'sine=duration=65'],
+      ...['-ar', '8000', file],
+    ]);
+    const fixture: Fixture = { file, mime: 'audio/wav', type: 'audio', seconds: 65 };
+    const guest = await finished((await submit(fixture, { isDemo: true })).entryId);
+    expect(guest).toMatchObject({ status: 'FAILED', failureCode: 'MEDIA_TOO_LONG' });
+    const account = await finished((await submit(fixture)).entryId);
+    expect(account?.status).toBe('TRANSCRIBING');
   });
 
   it('keeps the upload when the failure may pass, so it can be retried', async () => {

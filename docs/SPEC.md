@@ -2,7 +2,7 @@
 ## Complete Project Specification, Architecture & Phased Build Plan
 
 > **Working name:** Lifebook (rename freely; search-replace `lifebook`).
-> **Version:** 1.22 — December 2026 (see Changelog at the end)
+> **Version:** 1.23 — December 2026 (see Changelog at the end)
 > **Goal:** A production-grade, privacy-first, AI-assisted multi-diary platform that is **web-first now**, **mobile-app (APK) ready by design**, runs on **₹0 / free tiers**, and is strong enough to showcase on a resume.
 
 ---
@@ -143,7 +143,7 @@ User 1───1 UserKey (wrapped DEK)
 - Locked diaries (client-side E2E, AI disabled).
 - AI consent toggle per user and per diary.
 - Account export (ZIP) and account deletion (crypto-shredding).
-- Demo account with pre-computed AI data.
+- Guest demo without sign-up (Section 4.8).
 - Fully deployed on free tiers with CI/CD, observability, backups.
 - Backend fully ready for a mobile client (auth, resumable uploads, sync API, push abstraction).
 
@@ -228,9 +228,12 @@ Format: **ID — story** → acceptance criteria.
 - **NOTIF-3** — Email: verification, password reset, (optional) weekly summary digest — digest sends only a link, never diary content.
 
 ### 4.8 Demo Mode
-- **DEMO-1** — "Try demo" logs into a read-mostly demo account with seeded fictional data (startup journey, gym, learning diaries over ~60 days) and **pre-computed** AI outputs.
-- **DEMO-2** — Demo can ask up to N questions per IP per day (cached answers for suggested questions).
-- **DEMO-3** — Demo data resets nightly.
+Decided in ADR 0021. Offered only where `GUEST_DEMO=true` (API) and `NEXT_PUBLIC_GUEST_DEMO=true` (web).
+
+- **DEMO-1** — "Try it free" (`/try`) needs no email or password. Each visitor gets a private account of their own with one empty diary, after choosing whether AI may be used.
+- **DEMO-2** — Limits per guest: 5 recordings of up to 60 seconds, 60 entries, 100 MB (deleted entries count towards the first two). Starting a demo is limited per IP and in total (`GUEST_MAX_ACCOUNTS`); AI questions are limited per guest and per IP. Writing, recording and playback keep working when AI allowances run out.
+- **DEMO-3** — "Add sample entries" fills a separate diary with fictional, already analysed entries, for visitors who would rather look around first.
+- **DEMO-4** — A guest is signed out 24 hours after starting, and the hourly `expire_demos` job deletes the account as in PRIV-3. "End demo" does the same at once, without a password.
 
 ---
 
@@ -420,7 +423,7 @@ flowchart LR
 |---|---|
 | **API** | Auth, sessions, diaries, entries, upload orchestration (presigned URLs), media streaming (decrypt + range), search, ask (sync request → retrieval + LLM via gateway with tight budget), sync, settings, export/delete requests, SSE events, outbox writes. Stateless. |
 | **Worker** | Consumes queues: media processing, transcription, analysis, embeddings, rollups, export, purge, account deletion, key rotation, push notifications. Hosts the **AI Gateway** (shared module also used by API for Ask). |
-| **Scheduler** | Repeatable jobs: per-timezone nightly daily summaries, weekly summaries, inbox purge, demo reset, backups trigger, stale-job reaper, outbox relay (if not in API). |
+| **Scheduler** | Repeatable jobs: per-timezone nightly daily summaries, weekly summaries, inbox purge, guest demo expiry, backups trigger, stale-job reaper, outbox relay (if not in API). |
 | **Postgres** | Source of truth; RLS for tenant isolation; full-text (`tsvector`) + pgvector (HNSW). |
 | **Redis** | BullMQ queues, rate-limit buckets (API + AI providers), quota counters, SSE pub/sub, short caches. |
 | **R2** | Encrypted media objects, temporary inbox uploads, export ZIPs, DB backups. |
@@ -654,7 +657,7 @@ users
   id, email citext unique, email_verified_at, password_hash (nullable for OAuth-only),
   display_name, timezone text (IANA), locale, status (active|disabled|deleting),
   ai_consent boolean default false, ai_consent_at, storage_used_bytes bigint,
-  is_demo boolean default false, deleted_at
+  is_demo boolean default false, demo_expires_at, deleted_at
 
 oauth_accounts
   id, user_id fk, provider ('google'), provider_user_id, unique(provider, provider_user_id)
@@ -799,6 +802,8 @@ CREATE POLICY entries_owner ON entries
 | POST | /auth/verify-email | token |
 | POST | /auth/resend-verification | rate-limited |
 | POST | /auth/login | email, password, device{name, platform}, turnstileToken |
+| POST | /auth/guest | timezone, aiConsent, device → session like login; 404 when the demo is off, 503 `DEMO_FULL` |
+| POST | /demo/samples | guests only: adds the sample diary, idempotent |
 | POST | /auth/google | code + codeVerifier (PKCE), device |
 | POST | /auth/refresh | cookie (web) or body (mobile) |
 | POST | /auth/logout | revoke current device |
@@ -868,7 +873,7 @@ CREATE POLICY entries_owner ON entries
 | POST | /account/export | 202; one pending export per user; SSE `export.ready` when built; ZIP kept 24h |
 | GET | /account/exports · /account/exports/{id} | recent exports / one export's status |
 | GET | /account/exports/{id}/token · /file?t= | 5-min download token; decrypted ZIP download |
-| POST | /account/delete | password re-auth (wrong → 403) → sessions revoked, key destroyed, purge job |
+| POST | /account/delete | password re-auth (wrong → 403; guests have none) → sessions revoked, key destroyed, purge job |
 | GET | /healthz · /readyz | liveness / readiness (DB, Redis) |
 | GET | /metrics | Prometheus (internal only) |
 
@@ -903,7 +908,7 @@ media entries:
 | ai-interactive | (Ask runs in API, but uses same gateway priority lane) | high | — | — |
 | embed | embed_entry | normal | 1 | 3 |
 | rollup | daily_rollup / weekly_rollup | low | 1 | 5, reschedule on quota |
-| maintenance | schedule_rollups (every 15 min), expire_uploads, purge_deleted, reap_stuck, demo_reset, backup | low | 1 | 3 |
+| maintenance | schedule_rollups (every 15 min), expire_uploads, purge_deleted, reap_stuck, expire_exports, expire_demos, backup | low | 1 | 3 |
 | account | export_account, delete_account, rotate_keys | low | 1 | 5 |
 | notify | push / email | normal | 2 | 5 |
 
@@ -1049,7 +1054,7 @@ ai:
 8. **Retrieval top-K small** (K=8, max ~2.5k tokens of context) for Ask; compress chunks to relevant sentences.
 9. **Short system prompts**, structured output, `max_output_tokens` caps per purpose.
 10. **Silence trimming** before STT; **content-hash dedupe** of uploads.
-11. **Cache Ask answers** until diary data version changes; pre-compute demo answers.
+11. **Cache Ask answers** until diary data version changes.
 12. **Local embeddings** → zero API tokens for indexing and query embedding.
 
 ### 15.4 Prompts (outline)
@@ -1450,7 +1455,7 @@ Phase 7  v2 features ......................... ongoing
 #### 1.13 Summaries & scheduler
 **Goal:** Automatic daily/weekly summaries per user timezone.
 **Tasks**
-- Scheduler service with repeatable jobs: tz sweep every 15 min, weekly sweep, purge jobs, reaper, demo reset, backup trigger.
+- Scheduler service with repeatable jobs: tz sweep every 15 min, weekly sweep, purge jobs, reaper, guest demo expiry, backup trigger.
 - `daily_rollup`: per diary with entries & stale summary; input = entry insights; output encrypted summary.
 - `weekly_rollup`: input = daily summaries.
 - `POST /summaries/regenerate` (budgeted).
@@ -1581,11 +1586,11 @@ Phase 7  v2 features ......................... ongoing
 
 ### PHASE 4 — Showcase Polish
 
-- Landing page: value prop, privacy explanation, architecture diagram, "Try demo".
-- Demo account: seed script with fictional persona (~60 days, 3 diaries, voice/video/text), **pre-computed** AI outputs, nightly reset, IP-limited asks with cached suggested questions.
+- Landing page: value prop, privacy explanation, architecture diagram, "Try it free".
+- Guest demo (Section 4.8).
 - README: badges, GIF demo, architecture diagram, tech stack, design decisions (link ADRs), load-test numbers, chaos-test results, security model, how to run locally (`make dev`).
 - Short Loom/YouTube walkthrough (3 min).
-- **Done-when:** A stranger can open the link, click "Try demo", and understand the product in 60 seconds without signing up.
+- **Done-when:** A stranger can open the link, click "Try it free", and understand the product in 60 seconds without signing up.
 
 ---
 
@@ -1746,7 +1751,7 @@ Phase 7  v2 features ......................... ongoing
 | O3 | Redis data loss | Outbox re-publishes unpublished events; reaper re-enqueues stuck entries |
 | O4 | Bad migration | Deploy halts before `up -d`; rollback runbook |
 | O5 | Oracle reclaims idle VM | Keep some steady usage (scheduler, health checks); documented risk |
-| O6 | Demo account abused | IP rate limits, read-mostly permissions, nightly reset |
+| O6 | Guest demo abused | Per-IP and total caps, per-guest limits (DEMO-2), deletion after 24 hours |
 
 ---
 
@@ -1765,6 +1770,7 @@ Phase 7  v2 features ......................... ongoing
 | 403 | `FORBIDDEN` | Not allowed |
 | 403 | `DIARY_LOCKED` | Operation not possible on locked diary |
 | 403 | `AI_CONSENT_REQUIRED` | AI feature without consent |
+| 403 | `DEMO_LIMIT_REACHED` | Guest used all recordings or entries of the demo |
 | 404 | `NOT_FOUND` | Resource missing (or not yours) |
 | 409 | `VERSION_CONFLICT` | Stale version |
 | 409 | `EMAIL_TAKEN` | Email exists |
@@ -1787,6 +1793,7 @@ Phase 7  v2 features ......................... ongoing
 | 502 | `AI_OUTPUT_INVALID` | Model reply was not valid for the expected schema, even after one repair |
 | 503 | `AI_UNAVAILABLE` | All providers down / deferred |
 | 503 | `SERVICE_STORAGE_LIMITED` | Global storage protection active |
+| 503 | `DEMO_FULL` | Too many guest accounts stored; try later |
 | 500 | `INTERNAL` | Unexpected |
 
 ---
@@ -1844,7 +1851,10 @@ OLLAMA_URL=http://ollama:11434
 EMBEDDING_MODEL=Xenova/multilingual-e5-small
 EMBEDDING_MODE=local|fake          # default: local when AI_MODE=real
 EMBEDDING_CACHE_DIR=/var/lib/lifebook/models   # mount a volume; default ~/.cache/lifebook/models
+GUEST_DEMO=false                   # offer the demo without sign-up (web: NEXT_PUBLIC_GUEST_DEMO)
+GUEST_MAX_ACCOUNTS=60
 DEMO_ASK_PER_IP_PER_DAY=5
+TEXT_ANALYSIS_DELAY_SECONDS=120    # worker: pause in typing before a text entry is analysed
 AI_CONFIG_PATH=/app/config/ai.yaml
 
 # --- Small servers (ADR 0020) ---
@@ -1909,7 +1919,7 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context → Decision �
 
 ### Checklist
 - [ ] Live URL with HTTPS + custom (sub)domain
-- [ ] "Try demo" one-click
+- [ ] "Try it free" one-click
 - [ ] README with architecture diagram, GIF, stack, decisions, numbers
 - [ ] OpenAPI docs page (public, read-only)
 - [ ] Grafana dashboard screenshots in README
@@ -1957,6 +1967,7 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context → Decision �
 
 | Version | Date | Change |
 |---|---|---|
+| 1.23 | 2026-12-22 | Guest demo (ADR 0021) replaces the shared, pre-filled demo account: `POST /auth/guest`, `POST /demo/samples`, `users.demo_expires_at` (migration 0012), `expire_demos` job, limits for guests, error codes `DEMO_LIMIT_REACHED` and `DEMO_FULL`, `password` optional in `POST /account/delete` for guests only, `GUEST_DEMO`, `GUEST_MAX_ACCOUNTS`, `TEXT_ANALYSIS_DELAY_SECONDS`; the web recorder prefers H.264 so a small server can keep the video as it is. |
 | 1.22 | 2026-12-22 | Live demo on free hosts without a card (ADR 0020): one container for Redis, API and worker (`infra/render`, `render.yaml`); `gemini_embed` provider, `VIDEO_PROCESSING=light`, `RECOVER_JOBS_ON_START`, `SET_APP_ROLE_LOGIN`, `TRUST_PROXY_HOPS`; retired Groq and Gemini models replaced in the gateway defaults. |
 | 1.21 | 2026-12-21 | Timezones are stored under their current IANA names: the API maps the CLDR aliases browsers report (`Asia/Calcutta` → `Asia/Kolkata`) and refuses legacy links (`US/Eastern`) that Postgres images without tz legacy data reject; migration 0011 converts existing users, and a test checks Postgres knows every accepted name. |
 | 1.20 | 2026-12-14 | Web settings, privacy and locked diaries (phase 2.8, ADR 0019): `/settings` (profile, AI consent per account and diary, usage, devices, export, deletion) and a public `/privacy` page; locked-diary keys live only in memory, locked entries keep no local drafts. |

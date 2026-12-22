@@ -29,6 +29,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import yauzl from 'yauzl';
 import { DeleteAccountProcessor } from './delete-account';
+import { expireDemos } from './expire-demos';
 import { expireExports } from './expire-exports';
 import { ExportAccountProcessor } from './export-account';
 
@@ -485,5 +486,40 @@ describe('delete_account', () => {
     expect(await runJob(processor, { userId: user.userId })).toBe('skipped');
     expect((await rowsOf(user.userId)).users).toBe(1);
     expect(await objectsOf(user.userId)).toHaveLength(1);
+  });
+});
+
+describe('expire_demos', () => {
+  it('starts deleting guests whose day is over, and nobody else', async () => {
+    const hour = 3_600_000;
+    const seeded = await Promise.all([seededUser(), seededUser(), seededUser()]);
+    const [over, running, account] = seeded.map((s) => s.userId) as [string, string, string];
+    const guest = (userId: string, endsInMs: number) =>
+      owner.db
+        .update(users)
+        .set({ isDemo: true, demoExpiresAt: new Date(Date.now() + endsInMs) })
+        .where(eq(users.id, userId));
+    await guest(over, -hour);
+    await guest(running, hour);
+
+    expect(await expireDemos(app.db)).toEqual({ users: 1 });
+    expect(await expireDemos(app.db)).toEqual({ users: 0 });
+
+    const statusOf = async (userId: string) =>
+      (await owner.db.select().from(users).where(eq(users.id, userId)))[0]?.status;
+    expect(await statusOf(over)).toBe('deleting');
+    expect(await statusOf(running)).toBe('active');
+    expect(await statusOf(account)).toBe('active');
+    expect(await owner.db.select().from(userKeys).where(eq(userKeys.userId, over))).toEqual([]);
+    const requested = await owner.db
+      .select()
+      .from(outbox)
+      .where(and(eq(outbox.aggregateId, over), eq(outbox.eventType, 'account.deletion_requested')));
+    expect(requested).toHaveLength(1);
+
+    // The queued job then removes the rows and files.
+    const deletion = new DeleteAccountProcessor({ db: app.db, logger }, store);
+    expect(await runJob(deletion, { userId: over })).toBe('completed');
+    expect(await statusOf(over)).toBeUndefined();
   });
 });

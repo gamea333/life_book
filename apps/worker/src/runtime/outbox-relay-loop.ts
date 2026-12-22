@@ -1,9 +1,14 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { Database } from '@lifebook/db';
-import { relayOutbox, type JobEnqueuer, type LiveEventPublisher } from '@lifebook/jobs';
+import {
+  relayOutbox,
+  type JobEnqueuer,
+  type LiveEventPublisher,
+  type RoutingOptions,
+} from '@lifebook/jobs';
 import type { Logger } from '@lifebook/observability';
 
-export interface RelayLoopOptions {
+export interface RelayLoopOptions extends RoutingOptions {
   /** Pause between polls when the outbox is empty. */
   intervalMs?: number;
   /** Longest pause after repeated failures (Redis or Postgres down). */
@@ -40,12 +45,12 @@ export class OutboxRelayLoop {
   }
 
   private async loop(signal: AbortSignal): Promise<void> {
-    const { intervalMs = 500, maxBackoffMs = 30_000 } = this.options;
+    const { intervalMs = 500, maxBackoffMs = 30_000, ...routing } = this.options;
     let failures = 0;
     while (!signal.aborted) {
       let pause = intervalMs;
       try {
-        const result = await relayOutbox(this.db, this.queues, this.publisher);
+        const result = await relayOutbox(this.db, this.queues, this.publisher, routing);
         if (result.error === undefined) {
           failures = 0;
           if (result.remaining && !result.busy) pause = 0;

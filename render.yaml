@@ -15,6 +15,14 @@ services:
         value: info
       - key: AI_MODE
         value: real
+      # Visitors try the app without signing up (ADR 0021).
+      - key: GUEST_DEMO
+        value: 'true'
+      - key: DEMO_ASK_PER_IP_PER_DAY
+        value: '20'
+      # Visitors wait to see an entry analysed, so start soon after they stop typing.
+      - key: TEXT_ANALYSIS_DELAY_SECONDS
+        value: '15'
       - key: APP_URL
         sync: false
       # Neon: the owner URL runs migrations; the app URL uses the restricted lifebook_app role.

@@ -168,7 +168,7 @@ export const accountRoutes: FastifyPluginAsyncZod<AccountRoutesOptions> = async 
         tags: ['account'],
         summary: 'Delete the account and everything in it',
         description:
-          'Needs the password again. Every device is signed out and the account key is ' +
+          'Needs the password again (guests, who have none, leave it out). Every device is signed out and the account key is ' +
           'destroyed at once, so nothing stored can be decrypted any more; rows and files ' +
           'are then removed in the background. A wrong password answers 403.',
         ...bearer,

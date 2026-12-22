@@ -16,6 +16,7 @@ export async function getMe(tx: Transaction, userId: string): Promise<MeResponse
     locale: user.locale,
     emailVerified: user.emailVerifiedAt !== null,
     aiConsent: user.aiConsent,
+    demoExpiresAt: user.demoExpiresAt?.toISOString() ?? null,
     createdAt: user.createdAt.toISOString(),
   };
 }

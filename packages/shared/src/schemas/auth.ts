@@ -26,6 +26,15 @@ export const loginRequestSchema = z.object({
 });
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 
+/** DEMO-1: a private, empty, temporary account; nothing about the visitor is asked. */
+export const guestRequestSchema = z.object({
+  timezone: timezoneSchema,
+  /** Whether what the guest writes and records may go to the AI providers. */
+  aiConsent: z.boolean(),
+  device: deviceInputSchema,
+});
+export type GuestRequest = z.infer<typeof guestRequestSchema>;
+
 /**
  * Web clients (`X-Client: web/...`) receive the refresh token as an httpOnly cookie and never see it;
  * mobile clients receive it in the body and keep it in secure storage.

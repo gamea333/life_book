@@ -47,6 +47,7 @@ export async function activeSession(
       .select({
         status: users.status,
         emailVerifiedAt: users.emailVerifiedAt,
+        demoExpiresAt: users.demoExpiresAt,
         revokedAt: devices.revokedAt,
       })
       .from(users)
@@ -54,6 +55,7 @@ export async function activeSession(
       .where(eq(users.id, userId)),
   );
   if (!row || row.status !== 'active' || row.revokedAt) return null;
+  if (row.demoExpiresAt && row.demoExpiresAt <= new Date()) return null;
   return { emailVerified: row.emailVerifiedAt !== null };
 }
 

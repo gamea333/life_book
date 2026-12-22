@@ -44,7 +44,7 @@ Sub-phase numbers refer to `docs/SPEC.md` Section 21. Tick a box only when its "
 Live demo on free hosts first (ADR 0020):
 
 - [x] 4.1 Small-server profile — one container with Redis, API and worker, tested at 512 MB and 0.1 CPU; `render.yaml`; current AI models.
-- [ ] 4.2 Guest demo — "Try it free" without sign-up, consent, limits, deletion after 24 hours
+- [x] 4.2 Guest demo — ADR 0021. `/try` gives each visitor a private, empty account for 24 hours, with an AI choice, one-minute recordings and optional sample entries; `expire_demos` deletes it afterwards. Fake AI only so far.
 - [ ] 4.3 Landing page, "Starting your demo" screen, privacy wording for cloud search
 - [ ] 4.4 Deploy to Render, Neon and Netlify; README with the live link
 

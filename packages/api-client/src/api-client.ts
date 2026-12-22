@@ -19,6 +19,7 @@ import type {
   RegenerateSummaryRequest,
   RegenerateSummaryResponse,
   RetryEntryResponse,
+  SampleEntriesResponse,
   SearchQuery,
   SearchResponse,
   SummaryListQuery,
@@ -30,6 +31,7 @@ import type {
   DiaryListResponse,
   DiaryResponse,
   EntryResponse,
+  GuestRequest,
   LoginRequest,
   LoginResponse,
   MeResponse,
@@ -68,6 +70,15 @@ export function createApiClient(options: TransportOptions) {
         await http.setTokens(session);
         return session;
       },
+      /** DEMO-1: signs in to a new, empty, temporary account. */
+      startGuest: async (body: GuestRequest) => {
+        const session = await http.request<LoginResponse>('POST', '/v1/auth/guest', {
+          body,
+          auth: false,
+        });
+        await http.setTokens(session);
+        return session;
+      },
       /** Restores a session from the refresh cookie/token. Resolves false when signed out. */
       restore: () => http.refresh(),
       logout: async () => {
@@ -91,6 +102,9 @@ export function createApiClient(options: TransportOptions) {
     me: {
       get: () => http.request<MeResponse>('GET', '/v1/me'),
       update: (body: UpdateMeRequest) => http.request<MeResponse>('PATCH', '/v1/me', { body }),
+    },
+    demo: {
+      addSamples: () => http.request<SampleEntriesResponse>('POST', '/v1/demo/samples'),
     },
     settings: {
       get: () => http.request<SettingsResponse>('GET', '/v1/settings'),

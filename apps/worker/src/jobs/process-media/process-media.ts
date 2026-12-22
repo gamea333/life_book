@@ -13,7 +13,7 @@ import {
   type Transaction,
 } from '@lifebook/db';
 import type { EntryJobData } from '@lifebook/jobs';
-import type { MediaKind } from '@lifebook/shared';
+import { mediaLimitsFor, type MediaKind, type MediaLimit } from '@lifebook/shared';
 import { storageKeys, type ObjectStore } from '@lifebook/storage';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { PermanentJobError, type JobError } from '../../runtime/job-errors';
@@ -71,6 +71,7 @@ interface StoredOutput extends StoredObject {
 interface Source {
   type: 'audio' | 'video';
   aiEnabled: boolean;
+  limit: MediaLimit;
   original: { storageKey: string; sizeBytes: number };
 }
 
@@ -109,7 +110,7 @@ export class ProcessMediaProcessor extends EntryJobProcessor {
     try {
       const done = await withTempDir(this.#tempRoot, async (dir) => {
         const original = await this.#download(source.original.storageKey, join(dir, 'original'));
-        const outputs = await this.#convert(dir, original.demuxer, source.type);
+        const outputs = await this.#convert(dir, original.demuxer, source);
         const stored = await this.#store(ctx, outputs, written);
         return { sha256: original.sha256, stored };
       });
@@ -138,9 +139,10 @@ export class ProcessMediaProcessor extends EntryJobProcessor {
 
   async #loadSource(tx: Transaction, entryId: string): Promise<Source> {
     const [entry] = await tx
-      .select({ type: entries.type, aiEnabled: diaries.aiEnabled })
+      .select({ type: entries.type, aiEnabled: diaries.aiEnabled, isDemo: users.isDemo })
       .from(entries)
       .innerJoin(diaries, eq(diaries.id, entries.diaryId))
+      .innerJoin(users, eq(users.id, entries.userId))
       .where(eq(entries.id, entryId));
     if (entry?.type !== 'audio' && entry?.type !== 'video') {
       throw new PermanentJobError('MEDIA_INVALID', 'The entry is not a voice or video entry');
@@ -156,7 +158,12 @@ export class ProcessMediaProcessor extends EntryJobProcessor {
         ),
       );
     if (!original) throw new PermanentJobError('UPLOAD_EXPIRED', 'The uploaded file is gone');
-    return { type: entry.type, aiEnabled: entry.aiEnabled, original };
+    return {
+      type: entry.type,
+      aiEnabled: entry.aiEnabled,
+      limit: mediaLimitsFor(entry.type, { guest: entry.isDemo }),
+      original,
+    };
   }
 
   /** Streams the raw upload to disk, hashing it, and recognises its container. */
@@ -188,21 +195,25 @@ export class ProcessMediaProcessor extends EntryJobProcessor {
     }
   }
 
-  async #convert(dir: string, demuxer: Demuxer, type: 'audio' | 'video'): Promise<Output[]> {
+  async #convert(
+    dir: string,
+    demuxer: Demuxer,
+    { type, limit }: Pick<Source, 'type' | 'limit'>,
+  ): Promise<Output[]> {
     const input = {
       file: join(dir, 'original'),
       demuxer,
-      windowSeconds: transcodeWindowSeconds(type),
+      windowSeconds: transcodeWindowSeconds(limit),
     };
     const sourceProbe = await probeMedia(this.#tools, input.file, demuxer);
-    validateProbe(sourceProbe, type);
+    validateProbe(sourceProbe, type, limit);
 
     if (type === 'audio') {
       const file = join(dir, 'audio.webm');
       await transcodeAudio(this.#tools, input, file);
       const probe = await probeMedia(this.#tools, file, 'matroska');
       const durationSeconds = probe.durationSeconds ?? 0;
-      assertDuration(durationSeconds, 'audio');
+      assertDuration(durationSeconds, 'audio', limit);
       return [
         {
           kind: 'audio_normalized',
@@ -225,7 +236,7 @@ export class ProcessMediaProcessor extends EntryJobProcessor {
     }
     const video = await probeMedia(this.#tools, videoFile, 'mov');
     const durationSeconds = video.durationSeconds ?? 0;
-    assertDuration(durationSeconds, 'video');
+    assertDuration(durationSeconds, 'video', limit);
     const outputs: Output[] = [
       {
         kind: 'video_720p',

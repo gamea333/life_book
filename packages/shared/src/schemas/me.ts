@@ -9,6 +9,8 @@ export const meResponseSchema = z.object({
   locale: z.string(),
   emailVerified: z.boolean(),
   aiConsent: z.boolean(),
+  /** When a guest's demo ends and everything in it is deleted; null for normal accounts. */
+  demoExpiresAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;

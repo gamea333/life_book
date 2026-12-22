@@ -14,6 +14,7 @@ export const JOB_QUEUES = {
   daily_rollup: 'rollup',
   weekly_rollup: 'rollup',
   expire_exports: 'maintenance',
+  expire_demos: 'maintenance',
   export_account: 'account',
   delete_account: 'account',
 } as const satisfies Record<string, QueueName>;

@@ -85,6 +85,13 @@
       "when": 1797791986064,
       "tag": "0011_canonical_timezones",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797914897256,
+      "tag": "0012_guest_demo",
+      "breakpoints": true
     }
   ]
 }

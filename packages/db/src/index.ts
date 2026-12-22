@@ -11,6 +11,8 @@ export * from './purge';
 export * from './summary-staleness';
 export * from './sync-changes';
 export * from './upload-expiry';
+export * from './account-deletion';
 export * from './account-lookups';
+export * from './demo-lookups';
 export * from './stuck-entries';
 export * from './due-rollups';

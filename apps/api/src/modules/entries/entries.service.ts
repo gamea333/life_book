@@ -19,6 +19,7 @@ import {
 } from '@lifebook/shared';
 import { and, eq, isNull } from 'drizzle-orm';
 import { ENTRY_FIELDS, type UserCipher } from '@lifebook/crypto';
+import { assertGuestMayAddEntry } from '../demo/guest-allowance';
 import { requireDiary } from '../diaries/diaries.service';
 import { assertEntryDateAllowed } from './entry-date';
 
@@ -189,6 +190,7 @@ export async function putTextEntry(
     .onConflictDoNothing({ target: entries.id })
     .returning();
   if (created) {
+    await assertGuestMayAddEntry(tx, userId);
     await markDailySummariesStale(tx, [{ diaryId: body.diaryId, date: body.entryDate }]);
     await appendOutboxEvent(tx, { type: 'entry.text_changed', entryId: id, userId });
     await recordSyncChange(tx, userId, 'entry', id, 'upsert');
@@ -329,6 +331,7 @@ export async function ensureMediaEntry(
   // Validated only for new entries: an existing entry keeps the date it was created with.
   assertEntryDateAllowed(input.entryDate, await userTimezone(tx, userId), now);
   await requireWritableDiary(tx, input.diaryId);
+  await assertGuestMayAddEntry(tx, userId);
   await markDailySummariesStale(tx, [{ diaryId: input.diaryId, date: input.entryDate }]);
   await recordSyncChange(tx, userId, 'entry', input.id, 'upsert');
   return created;
@@ -368,6 +371,7 @@ export async function putLockedEntry(
     .onConflictDoNothing({ target: entries.id })
     .returning();
   if (created) {
+    await assertGuestMayAddEntry(tx, userId);
     assertEntryDateAllowed(body.entryDate, await userTimezone(tx, userId), now);
     await recordSyncChange(tx, userId, 'entry', id, 'upsert');
     return toEntryResponse(created, cipher);

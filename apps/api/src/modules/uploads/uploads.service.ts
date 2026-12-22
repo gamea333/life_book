@@ -4,7 +4,8 @@ import {
   AppError,
   baseMimeType,
   isAllowedMimeType,
-  MEDIA_LIMITS,
+  GUEST_LIMITS,
+  mediaLimitsFor,
   type CreateUploadRequest,
   type PartUrl,
   type PartUrlsResponse,
@@ -13,6 +14,7 @@ import {
 import { storageKeys, type ObjectStore, type UploadedPart } from '@lifebook/storage';
 import { and, eq, gt, sql, sum } from 'drizzle-orm';
 import type { UserCipher } from '@lifebook/crypto';
+import { isGuest } from '../demo/guest-allowance';
 import { ensureMediaEntry, requireEntryForUpdate } from '../entries/entries.service';
 
 const { entries, mediaAssets, uploads, users } = schema;
@@ -113,8 +115,11 @@ async function describe(
   };
 }
 
-function checkLimits(body: CreateUploadRequest): void {
-  const limits = MEDIA_LIMITS[body.type];
+const inMinutes = (seconds: number) =>
+  seconds === 60 ? '1 minute' : `${String(seconds / 60)} minutes`;
+
+function checkLimits(body: CreateUploadRequest, guest: boolean): void {
+  const limits = mediaLimitsFor(body.type, { guest });
   if (!isAllowedMimeType(body.type, body.mime)) {
     throw new AppError(
       'UNSUPPORTED_MEDIA_TYPE',
@@ -130,7 +135,7 @@ function checkLimits(body: CreateUploadRequest): void {
   if (body.durationSeconds !== undefined && body.durationSeconds > limits.maxDurationSeconds) {
     throw new AppError(
       'MEDIA_TOO_LONG',
-      `${body.type === 'audio' ? 'Recordings' : 'Videos'} are limited to ${String(limits.maxDurationSeconds / 60)} minutes`,
+      `${body.type === 'audio' ? 'Recordings' : 'Videos'} are limited to ${inMinutes(limits.maxDurationSeconds)}`,
     );
   }
 }
@@ -172,7 +177,8 @@ export async function createUpload(
   body: CreateUploadRequest,
   now: Date,
 ): Promise<{ upload: UploadResponse; created: boolean }> {
-  checkLimits(body);
+  const guest = await isGuest(tx, userId);
+  checkLimits(body, guest);
   const mime = baseMimeType(body.mime);
   const entry = await ensureMediaEntry(tx, cipher, userId, { id: body.entryId, ...body }, now);
 
@@ -196,10 +202,13 @@ export async function createUpload(
     await endUpload(tx, store, active, isActive(active, now) ? 'aborted' : 'expired');
   }
 
-  if ((await committedBytes(tx, userId, now)) + body.sizeBytes > settings.quotaBytes) {
+  const quotaBytes = guest
+    ? Math.min(settings.quotaBytes, GUEST_LIMITS.storageBytes)
+    : settings.quotaBytes;
+  if ((await committedBytes(tx, userId, now)) + body.sizeBytes > quotaBytes) {
     throw new AppError(
       'STORAGE_QUOTA_EXCEEDED',
-      `Your storage is limited to ${String(Math.round(settings.quotaBytes / 1024 / 1024))} MB`,
+      `Your storage is limited to ${String(Math.round(quotaBytes / 1024 / 1024))} MB`,
     );
   }
 

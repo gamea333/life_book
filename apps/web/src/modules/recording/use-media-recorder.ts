@@ -1,6 +1,7 @@
-import { MEDIA_LIMITS, type MediaEntryType } from '@lifebook/shared';
+import type { MediaEntryType } from '@lifebook/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { captureErrorMessage, pickRecorderMime } from './capture-rules';
+import { useMediaLimits } from './use-media-limits';
 
 export type RecorderStatus =
   'idle' | 'requesting' | 'live' | 'recording' | 'paused' | 'recorded' | 'error';
@@ -26,7 +27,7 @@ const CONSTRAINTS: Record<MediaEntryType, MediaStreamConstraints> = {
  * skips pauses, and an automatic stop at the entry type's length limit (ENT-3, ENT-4).
  */
 export function useMediaRecorder(type: MediaEntryType) {
-  const maxSeconds = MEDIA_LIMITS[type].maxDurationSeconds;
+  const maxSeconds = useMediaLimits()[type].maxDurationSeconds;
   const [status, setStatus] = useState<RecorderStatus>('idle');
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [error, setError] = useState<string | null>(null);

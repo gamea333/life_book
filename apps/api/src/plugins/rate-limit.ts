@@ -14,6 +14,8 @@ export interface RateLimits {
   login: RateLimitRule;
   /** Per IP. */
   register: RateLimitRule;
+  /** Per IP: guest demos started. */
+  guest: RateLimitRule;
   /** Per email (forgot password) or per user (resend verification): caps emails sent. */
   emailSend: RateLimitRule;
   /** Per IP. */
@@ -29,6 +31,7 @@ export interface RateLimits {
 export const DEFAULT_RATE_LIMITS: RateLimits = {
   login: { max: 5, windowMs: 60_000 },
   register: { max: 3, windowMs: 60 * 60_000 },
+  guest: { max: 5, windowMs: 60 * 60_000 },
   emailSend: { max: 3, windowMs: 60 * 60_000 },
   refresh: { max: 30, windowMs: 60_000 },
   uploadInit: { max: 60, windowMs: 60 * 60_000 },

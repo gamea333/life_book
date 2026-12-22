@@ -1,3 +1,4 @@
+import { MEDIA_LIMITS, mediaLimitsFor } from '@lifebook/shared';
 import { describe, expect, it } from 'vitest';
 import {
   captureErrorMessage,
@@ -11,7 +12,8 @@ describe('capture rules', () => {
   it('picks the best recorder format the browser supports', () => {
     expect(pickRecorderMime('audio', () => true)).toBe('audio/webm;codecs=opus');
     expect(pickRecorderMime('audio', (m) => m === 'audio/mp4')).toBe('audio/mp4');
-    expect(pickRecorderMime('video', (m) => m.startsWith('video/mp4'))).toBe('video/mp4');
+    expect(pickRecorderMime('video', () => true)).toMatch(/^video\/mp4;codecs=avc1/);
+    expect(pickRecorderMime('video', (m) => m === 'video/mp4')).toBe('video/mp4');
     expect(pickRecorderMime('video', () => false)).toBeNull();
   });
 
@@ -24,27 +26,45 @@ describe('capture rules', () => {
   });
 
   it('accepts supported audio and video files within the size limit', () => {
-    expect(checkMediaFile({ type: 'audio/mpeg', size: 1000 })).toEqual({
+    expect(checkMediaFile({ type: 'audio/mpeg', size: 1000 }, MEDIA_LIMITS)).toEqual({
       ok: true,
       type: 'audio',
       mime: 'audio/mpeg',
     });
-    expect(checkMediaFile({ type: 'video/quicktime', size: 1000 })).toMatchObject({
+    expect(checkMediaFile({ type: 'video/quicktime', size: 1000 }, MEDIA_LIMITS)).toMatchObject({
       ok: true,
       type: 'video',
     });
-    expect(checkMediaFile({ type: 'image/png', size: 1000 })).toMatchObject({ ok: false });
-    expect(checkMediaFile({ type: 'audio/flac', size: 1000 })).toMatchObject({ ok: false });
-    expect(checkMediaFile({ type: 'audio/mpeg', size: 300 * 1024 * 1024 })).toMatchObject({
+    expect(checkMediaFile({ type: 'image/png', size: 1000 }, MEDIA_LIMITS)).toMatchObject({
+      ok: false,
+    });
+    expect(checkMediaFile({ type: 'audio/flac', size: 1000 }, MEDIA_LIMITS)).toMatchObject({
+      ok: false,
+    });
+    expect(
+      checkMediaFile({ type: 'audio/mpeg', size: 300 * 1024 * 1024 }, MEDIA_LIMITS),
+    ).toMatchObject({
       ok: false,
       message: expect.stringMatching(/up to 200 MB/) as unknown,
     });
   });
 
   it('flags recordings over the duration limit', () => {
-    expect(durationProblem('video', 601)).toMatch(/10:01 long; the limit is 10:00/);
-    expect(durationProblem('video', 600)).toBeNull();
-    expect(durationProblem('audio', undefined)).toBeNull();
+    expect(durationProblem('video', 601, MEDIA_LIMITS)).toMatch(/10:01 long; the limit is 10:00/);
+    expect(durationProblem('video', 600, MEDIA_LIMITS)).toBeNull();
+    expect(durationProblem('audio', undefined, MEDIA_LIMITS)).toBeNull();
+  });
+
+  it('holds guests of the demo to one-minute clips', () => {
+    const guest = {
+      audio: mediaLimitsFor('audio', { guest: true }),
+      video: mediaLimitsFor('video', { guest: true }),
+    };
+    expect(durationProblem('video', 61, guest)).toMatch(/the limit is 1:00/);
+    expect(durationProblem('audio', 60, guest)).toBeNull();
+    expect(checkMediaFile({ type: 'video/mp4', size: 101 * 1024 * 1024 }, guest)).toMatchObject({
+      ok: false,
+    });
   });
 
   it('formats durations', () => {

@@ -21,6 +21,8 @@ export const workerEnvSchema = baseEnvSchema.extend({
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
+  /** Text entries are analysed once typing has paused this long. */
+  TEXT_ANALYSIS_DELAY_SECONDS: z.coerce.number().int().min(1).max(3600).default(120),
   OUTBOX_POLL_MS: z.coerce.number().int().min(50).max(60_000).default(500),
   /** Bull Board (queue admin UI) on 127.0.0.1; served only when NODE_ENV=development. */
   BULL_BOARD_PORT: z.coerce.number().int().min(1).max(65535).default(4001),

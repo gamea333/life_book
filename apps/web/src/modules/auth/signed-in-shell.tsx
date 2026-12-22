@@ -1,10 +1,11 @@
 'use client';
 
 import { useParams, usePathname, useRouter } from 'next/navigation';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDiaries } from '@/modules/diaries/diary-queries';
 import { NewDiaryButton } from '@/modules/diaries/new-diary-button';
+import { GuestBanner } from '@/modules/guest/guest-banner';
 import { useLiveEvents } from '@/modules/live/use-live-events';
 import { AppShell } from '@/modules/shell/app-shell';
 import { HeaderTools } from '@/modules/shell/header-tools';
@@ -33,6 +34,7 @@ function DiariesShell({
       userMenu={<UserMenu user={user} />}
       tools={<HeaderTools />}
     >
+      {user.demoExpiresAt && <GuestBanner demoExpiresAt={user.demoExpiresAt} />}
       {!user.emailVerified && <VerifyEmailBanner email={user.email} />}
       {children}
       <UploadTray />
@@ -42,15 +44,27 @@ function DiariesShell({
 
 /** Guards the signed-in app: restores the session, or sends the visitor to sign in. */
 export function SignedInShell({ children }: { children: ReactNode }) {
-  const { session } = useSession();
+  const { session, forgetLocally } = useSession();
+  const guest = session.status === 'authenticated' && session.user.demoExpiresAt !== null;
+  const wasGuest = useRef(false);
   const router = useRouter();
   const pathname = usePathname();
 
+  // Depends on the status, not the session object: forgetLocally replaces that object, and running
+  // twice would send a guest on to sign in.
   useEffect(() => {
-    if (session.status === 'anonymous') {
-      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    if (session.status === 'authenticated') {
+      wasGuest.current = guest;
+    } else if (session.status === 'anonymous') {
+      if (wasGuest.current) {
+        // Ended by the guest or by time: nothing of the demo may stay in this browser.
+        forgetLocally();
+        router.replace('/try?ended=1');
+      } else {
+        router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+      }
     }
-  }, [session.status, router, pathname]);
+  }, [session.status, guest, forgetLocally, router, pathname]);
 
   if (session.status !== 'authenticated') {
     return (

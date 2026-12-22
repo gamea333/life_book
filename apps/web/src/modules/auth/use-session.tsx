@@ -1,6 +1,6 @@
 'use client';
 
-import type { LoginRequest } from '@lifebook/shared';
+import type { GuestRequest, LoginRequest } from '@lifebook/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { api } from '@/lib/api';
@@ -59,6 +59,17 @@ export function useSession() {
     return user;
   }, []);
 
+  /** Starts a guest demo (DEMO-1): a new, empty account without email or password. */
+  const startGuest = useCallback(async ({ aiConsent }: Pick<GuestRequest, 'aiConsent'>) => {
+    const { user } = await api.auth.startGuest({
+      aiConsent,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      device: { name: deviceName(navigator.userAgent), platform: 'web' },
+    });
+    localStorage.setItem(SESSION_HINT, '1');
+    sessionStore.signedIn(user);
+  }, []);
+
   /** Drops everything of the signed-in user from this browser, without calling the server. */
   const forgetLocally = useCallback(() => {
     // Nothing from the previous user may survive in memory.
@@ -86,5 +97,5 @@ export function useSession() {
     sessionStore.signedIn(await api.me.get());
   }, []);
 
-  return { session, login, logout, forgetLocally, refreshUser };
+  return { session, login, startGuest, logout, forgetLocally, refreshUser };
 }

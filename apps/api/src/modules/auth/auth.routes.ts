@@ -1,6 +1,7 @@
 import {
   acceptedResponseSchema,
   forgotPasswordRequestSchema,
+  guestRequestSchema,
   loginRequestSchema,
   loginResponseSchema,
   refreshRequestSchema,
@@ -130,6 +131,26 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (
     },
     async (request, reply) => {
       const session = await auth.login(request.body, requestMeta(request));
+      return { ...sendSession(request, reply, session), user: session.user };
+    },
+  );
+
+  app.post(
+    '/guest',
+    {
+      schema: {
+        tags: ['auth'],
+        summary: 'Start a guest demo: a private, empty account deleted after 24 hours',
+        description:
+          'Needs no email or password. 404 where the demo is switched off; 503 `DEMO_FULL` ' +
+          'while too many guests are stored. `user.demoExpiresAt` says when it ends.',
+        body: guestRequestSchema,
+        response: { 200: loginResponseSchema },
+      },
+      config: limit(rateLimits.guest, (request) => request.ip),
+    },
+    async (request, reply) => {
+      const session = await auth.startGuest(request.body, requestMeta(request));
       return { ...sendSession(request, reply, session), user: session.user };
     },
   );

@@ -35,7 +35,9 @@ export function ProfileSection({ user }: { user: MeResponse }) {
 
   return (
     <form onSubmit={(e) => void save(e)} className="grid gap-4">
-      <p className="text-muted-foreground text-sm">Signed in as {user.email}</p>
+      {user.demoExpiresAt === null && (
+        <p className="text-muted-foreground text-sm">Signed in as {user.email}</p>
+      )}
       <FormField label="Name">
         <Input
           value={displayName}

@@ -21,7 +21,7 @@ export default defineConfig({
       command: 'pnpm --filter @lifebook/api e2e:server',
       url: `${API_URL}/healthz`,
       // Short-lived access tokens make every test exercise silent refresh.
-      env: { ACCESS_TOKEN_TTL_SECONDS: '5' },
+      env: { ACCESS_TOKEN_TTL_SECONDS: '5', GUEST_DEMO: 'true', GUEST_MAX_ACCOUNTS: '10000' },
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
     },
@@ -37,7 +37,11 @@ export default defineConfig({
     {
       command: 'next build && next start --port 3100',
       url: `${WEB_URL}/healthz`,
-      env: { NEXT_PUBLIC_API_URL: API_URL, NEXT_PUBLIC_DEV_UI: 'true' },
+      env: {
+        NEXT_PUBLIC_API_URL: API_URL,
+        NEXT_PUBLIC_DEV_UI: 'true',
+        NEXT_PUBLIC_GUEST_DEMO: 'true',
+      },
       reuseExistingServer: !process.env.CI,
       timeout: 240_000,
     },

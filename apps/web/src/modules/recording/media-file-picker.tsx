@@ -6,7 +6,8 @@ import { useId, useRef, useState, type DragEvent } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/class-names';
-import { checkMediaFile, durationProblem } from './capture-rules';
+import { checkMediaFile, durationProblem, type MediaLimits } from './capture-rules';
+import { useMediaLimits } from './use-media-limits';
 
 export interface PickedFile {
   file: File;
@@ -49,14 +50,14 @@ const ACCEPT = [
   '.mov',
 ].join(',');
 
-const limitText = (type: MediaEntryType) => {
-  const { maxDurationSeconds, maxBytes } = MEDIA_LIMITS[type];
-  return `up to ${String(maxDurationSeconds / 60)} minutes and ${String(maxBytes / (1024 * 1024))} MB`;
-};
-const LIMITS_TEXT = `Audio ${limitText('audio')} · video ${limitText('video')}`;
+function limitText({ maxDurationSeconds, maxBytes }: MediaLimits[MediaEntryType]): string {
+  const minutes = maxDurationSeconds / 60;
+  return `up to ${String(minutes)} ${minutes === 1 ? 'minute' : 'minutes'} and ${String(maxBytes / (1024 * 1024))} MB`;
+}
 
 /** Drop or choose an audio or video file recorded elsewhere. */
 export function MediaFilePicker({ onPick }: { onPick: (picked: PickedFile) => void }) {
+  const limits = useMediaLimits();
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -66,7 +67,7 @@ export function MediaFilePicker({ onPick }: { onPick: (picked: PickedFile) => vo
   const take = async (file: File | undefined) => {
     if (!file) return;
     setProblem(null);
-    const check = checkMediaFile(file);
+    const check = checkMediaFile(file, limits);
     if (!check.ok) {
       setProblem(check.message);
       return;
@@ -74,7 +75,7 @@ export function MediaFilePicker({ onPick }: { onPick: (picked: PickedFile) => vo
     setChecking(true);
     const durationSeconds = await readDuration(file, check.type);
     setChecking(false);
-    const tooLong = durationProblem(check.type, durationSeconds);
+    const tooLong = durationProblem(check.type, durationSeconds, limits);
     if (tooLong) {
       setProblem(tooLong);
       return;
@@ -127,7 +128,9 @@ export function MediaFilePicker({ onPick }: { onPick: (picked: PickedFile) => vo
         >
           {checking ? 'Checking file…' : 'Choose a file'}
         </Button>
-        <p className="text-muted-foreground text-xs">{LIMITS_TEXT}</p>
+        <p className="text-muted-foreground text-xs">
+          Audio {limitText(limits.audio)} · video {limitText(limits.video)}
+        </p>
       </div>
       {problem && <Alert variant="destructive">{problem}</Alert>}
     </div>
