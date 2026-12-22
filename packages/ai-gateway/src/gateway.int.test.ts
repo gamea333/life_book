@@ -128,6 +128,41 @@ describe('fallback and circuit breaker', () => {
     expect(gateway.isBreakerOpen('groq_stt')).toBe(false);
   });
 
+  it('moves on from a slow provider only while someone is waiting', async () => {
+    const config = configWith((c) => {
+      c.interactiveTimeoutSeconds = 0.05;
+      c.routes.embed = ['slow', 'local_embed'];
+      c.providers.slow = { adapter: 'onnx_embed', model: 'slow', local: true, limits: {} };
+    });
+    const quick = new FakeEmbedder({ id: 'local_embed', model: 'quick', local: true }, 384);
+    const slow = new FakeEmbedder({ id: 'slow', model: 'slow', local: true }, 384);
+    const answer = slow.embed.bind(slow);
+    const slowCall = vi.spyOn(slow, 'embed').mockImplementation(async (texts) => {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      return answer(texts);
+    });
+    const quickCall = vi.spyOn(quick, 'embed');
+    const gateway = new AiGateway({
+      config,
+      env: { AI_MODE: 'fake' },
+      providers: new Map([
+        ['slow', slow],
+        ['local_embed', quick],
+      ]),
+      redis,
+      clock,
+    });
+    const { ctx } = await userWith();
+
+    await gateway.embed(['a'], { ...ctx(), lane: 'interactive' });
+    expect(slowCall).toHaveBeenCalledTimes(1);
+    expect(quickCall).toHaveBeenCalledTimes(1);
+
+    await gateway.embed(['a'], { ...ctx(), lane: 'background' });
+    expect(slowCall).toHaveBeenCalledTimes(2);
+    expect(quickCall).toHaveBeenCalledTimes(1);
+  });
+
   it('re-opens the breaker when the probe after the cooldown fails', async () => {
     const gateway = gatewayWith();
     const { ctx } = await userWith();

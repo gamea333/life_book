@@ -28,6 +28,9 @@ services:
         value: 'false'
       - key: APP_URL
         sync: false
+      # Render's own proxies in front of the container, checked on the live service.
+      - key: TRUST_PROXY_HOPS
+        value: '3'
       # The same value as on Netlify, whose sign-in proxy names each visitor (ADR 0022).
       - key: WEB_PROXY_SECRET
         sync: false

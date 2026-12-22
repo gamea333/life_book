@@ -2,6 +2,8 @@
 # The local search model does not fit in 512 MB, so Gemini makes the search vectors.
 routes:
   embed: [gemini_embed]
+  # Visitors wait for answers: Groq takes a second or two, Gemini Flash is often overloaded.
+  ask: [groq_llm, gemini_flash, gemini_lite]
 # Allowances per visitor per day: guests of the demo share small free budgets (ADR 0021).
 userQuotas:
   ask: 10

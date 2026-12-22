@@ -52,7 +52,7 @@ export function AiSection() {
         <p>
           With AI on, Lifebook sends the words of your entries and the sound of your recordings to
           outside services to transcribe them, pull out what matters, write summaries and answer
-          your questions: <strong>Groq</strong> (speech to text, analysis) and{' '}
+          your questions: <strong>Groq</strong> (speech to text, analysis, answers) and{' '}
           <strong>Google Gemini</strong> (analysis, summaries, answers). They see only the text a
           task needs, never your account details, but on free plans they may keep it to improve
           their models.

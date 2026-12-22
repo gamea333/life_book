@@ -59,6 +59,8 @@ export const gatewayConfigSchema = z
         USER_QUOTA_ACTIONS.map((a) => [a, z.number().int().nonnegative()]),
       ) as Record<UserQuotaAction, z.ZodNumber>,
     ),
+    /** With someone waiting (`interactive`), a slow provider gives way to the next after this. */
+    interactiveTimeoutSeconds: z.number().positive(),
     cacheTtlSeconds: z.number().int().positive(),
   })
   .superRefine((config, ctx) => {
@@ -148,6 +150,7 @@ export const DEFAULT_GATEWAY_CONFIG: GatewayConfig = {
     audio_minutes: 60,
     video_minutes: 20,
   },
+  interactiveTimeoutSeconds: 20,
   cacheTtlSeconds: 86_400,
 };
 

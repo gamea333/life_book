@@ -58,10 +58,10 @@ export default function PrivacyPage() {
         <p>
           AI features are off until you turn them on, for your account and for each diary. When they
           are on, the words of your entries and the sound of your recordings go to outside services:
-          Groq for speech to text and analysis, and Google Gemini for analysis, summaries and
-          answers. They receive only the text a task needs, never your name or email. On their free
-          plans they may keep that text to improve their models. Each time the server decrypts an
-          entry for AI, it writes an audit record.
+          Groq for speech to text, analysis and answers, and Google Gemini for analysis, summaries
+          and answers. They receive only the text a task needs, never your name or email. On their
+          free plans they may keep that text to improve their models. Each time the server decrypts
+          an entry for AI, it writes an audit record.
         </p>
         <p>
           {CLOUD_SEARCH

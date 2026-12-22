@@ -354,7 +354,9 @@ export class AiGateway {
       if (tried > 0) fallbacksCounter.add(1, { provider: provider.id, purpose: plan.purpose });
       tried += 1;
       try {
-        const { result, usage } = await call(provider);
+        const { result, usage } = await (ctx.lane === 'interactive'
+          ? this.withinPatience(provider, call(provider))
+          : call(provider));
         this.breakers.success(provider.id);
         await this.finish(provider, plan.purpose, ctx, limits, cost, usage);
         return result;
@@ -399,6 +401,21 @@ export class AiGateway {
       throw new DeferredError(new Date(retryAt), reason);
     }
     throw new AiUnavailableError();
+  }
+
+  /** Gives up on a call that keeps someone waiting too long, so the next provider can answer. */
+  private async withinPatience<T>(provider: Provider, call: Promise<T>): Promise<T> {
+    let timer: NodeJS.Timeout | undefined;
+    const tooSlow = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        reject(new ProviderError('unavailable', `${provider.id} took too long`));
+      }, this.deps.config.interactiveTimeoutSeconds * 1000);
+    });
+    try {
+      return await Promise.race([call, tooSlow]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   private async finish(
