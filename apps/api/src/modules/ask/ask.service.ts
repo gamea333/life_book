@@ -567,6 +567,7 @@ function labelOf(e: Evidence): string {
     const kind = e.type === 'audio' ? 'voice note' : 'video';
     parts.push(e.startSec !== null ? `${kind} at ${clockTime(e.startSec)}` : kind);
   }
+  if (e.type === 'image') parts.push('photo caption');
   if (e.title) parts.push(`"${e.title}"`);
   return parts.join(' · ');
 }

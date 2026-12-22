@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
+import { appendFile, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -100,9 +100,19 @@ afterAll(async () => {
 });
 
 /** A user whose recording sits in the inbox, exactly as upload completion leaves it. */
-async function submit(fixture: Fixture, { aiEnabled = true, isDemo = false } = {}) {
+async function submit(
+  fixture: Fixture,
+  {
+    aiEnabled = true,
+    isDemo = false,
+    contentHash = null,
+  }: { aiEnabled?: boolean; isDemo?: boolean; contentHash?: string | null } = {},
+) {
   const entry = await insertTestEntry(owner.db, { type: fixture.type, aiEnabled });
   const { userId, entryId } = entry;
+  if (contentHash) {
+    await owner.db.update(entries).set({ contentHash }).where(eq(entries.id, entryId));
+  }
   const { stored } = keyService.createUserKey(userId);
   await owner.db.insert(userKeys).values({ userId, ...stored });
 
@@ -303,6 +313,32 @@ describe('process_media', () => {
     await workDirIsEmpty();
   });
 
+  it('redraws a photo without hidden data, is ready at once, then has its caption analysed', async () => {
+    const photo = good.photo as Fixture;
+    await appendFile(photo.file, 'SECRET-TRAILER');
+    const sent = await submit(photo, { contentHash: 'caption' });
+    expect(await finished(sent.entryId)).toMatchObject({ status: 'READY', durationSeconds: null });
+
+    const [asset, ...others] = await assetsOf(sent.entryId);
+    expect(others).toEqual([]);
+    expect(asset).toMatchObject({
+      kind: 'photo',
+      mime: 'image/jpeg',
+      encrypted: true,
+      width: 2048,
+      height: 1024,
+    });
+    const file = await decrypt(sent.userId, asset as typeof asset & object);
+    const stored = (await readFile(file)).toString('latin1');
+    expect(stored).not.toContain('SECRET-TRAILER');
+    expect(stored).not.toContain('GPS');
+    expect(await store.objectSize(sent.storageKey)).toBeNull();
+
+    const events = await owner.db.select().from(outbox).where(eq(outbox.aggregateId, sent.entryId));
+    expect(events.map((e) => e.eventType)).toContain('entry.text_changed');
+    expect(events.map((e) => e.eventType)).not.toContain('media.processed');
+  });
+
   it('skips speech recognition for diaries with AI turned off', async () => {
     const sent = await submit(good['m4a'] as Fixture, { aiEnabled: false });
     expect((await finished(sent.entryId))?.status).toBe('READY');
@@ -310,26 +346,31 @@ describe('process_media', () => {
     expect(events.map((e) => e.eventType)).not.toContain('media.processed');
   });
 
-  it.each([['noise'], ['program'], ['notes'], ['playlist'], ['cut']])(
-    'fails %s as MEDIA_INVALID, deletes it and frees the quota',
-    async (name) => {
-      const sent = await submit(bad[name] as Fixture);
-      const entry = await finished(sent.entryId);
-      expect(entry).toMatchObject({ status: 'FAILED', failureCode: 'MEDIA_INVALID' });
+  it.each([
+    ['noise'],
+    ['program'],
+    ['notes'],
+    ['playlist'],
+    ['cut'],
+    ['video as photo'],
+    ['huge photo'],
+  ])('fails %s as MEDIA_INVALID, deletes it and frees the quota', async (name) => {
+    const sent = await submit(bad[name] as Fixture);
+    const entry = await finished(sent.entryId);
+    expect(entry).toMatchObject({ status: 'FAILED', failureCode: 'MEDIA_INVALID' });
 
-      // The file is discarded just after the entry is marked failed.
-      await expect.poll(() => store.objectSize(sent.storageKey)).toBeNull();
-      expect(await assetsOf(sent.entryId)).toEqual([]);
-      const [user] = await owner.db.select().from(users).where(eq(users.id, sent.userId));
-      expect(user?.storageUsedBytes).toBe(0);
-      // Retrying cannot help, so there is exactly one attempt.
-      const log = await owner.db.select().from(jobsLog).where(eq(jobsLog.entityId, sent.entryId));
-      expect(log.map((l) => [l.attempt, l.status, l.errorCode])).toEqual([
-        [1, 'failed', 'MEDIA_INVALID'],
-      ]);
-      await workDirIsEmpty();
-    },
-  );
+    // The file is discarded just after the entry is marked failed.
+    await expect.poll(() => store.objectSize(sent.storageKey)).toBeNull();
+    expect(await assetsOf(sent.entryId)).toEqual([]);
+    const [user] = await owner.db.select().from(users).where(eq(users.id, sent.userId));
+    expect(user?.storageUsedBytes).toBe(0);
+    // Retrying cannot help, so there is exactly one attempt.
+    const log = await owner.db.select().from(jobsLog).where(eq(jobsLog.entityId, sent.entryId));
+    expect(log.map((l) => [l.attempt, l.status, l.errorCode])).toEqual([
+      [1, 'failed', 'MEDIA_INVALID'],
+    ]);
+    await workDirIsEmpty();
+  });
 
   it('rejects a recording over the length limit as MEDIA_TOO_LONG', async () => {
     const sent = await submit(makeTooLongAudio(scratch));

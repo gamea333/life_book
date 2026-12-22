@@ -60,7 +60,8 @@ export interface AnalyzeDeps {
 /** An entry ready to analyse: its text and the fingerprint of that text. */
 interface Source {
   entryId: string;
-  type: 'text' | 'audio' | 'video';
+  /** Typed by the user (a text entry or a photo's caption) rather than spoken. */
+  written: boolean;
   status: EntryStatus;
   diaryId: string;
   entryDate: string;
@@ -169,12 +170,12 @@ export class AnalyzeEntryProcessor extends EntryJobProcessor {
       userId: ctx.userId,
       diaryId: source.diaryId,
       // Media waits on this step; text analysis happens quietly in the background.
-      lane: source.type === 'text' ? 'background' : 'normal',
+      lane: source.written ? 'background' : 'normal',
     };
     const hint = templateHint(source.template);
 
     const batch =
-      source.type === 'text' && words <= BATCH_MAX_WORDS
+      source.written && words <= BATCH_MAX_WORDS
         ? await ctx.asUser((tx) => this.#batchSiblings(tx, source, cipher))
         : [];
     let text = source.text;
@@ -238,11 +239,11 @@ export class AnalyzeEntryProcessor extends EntryJobProcessor {
       .where(eq(entries.id, entryId));
     if (!row || row.locked) return 'skip';
     const { entry } = row;
-    if (entry.type === 'image') return 'skip';
 
+    const written = entry.type === 'text' || entry.type === 'image';
     let text: string;
     let sourceHash: string;
-    if (entry.type === 'text') {
+    if (written) {
       if (!entry.contentEnc || !entry.contentHash) return 'nothing-to-analyse';
       // Diaries with AI off get no insights (DIA-4), but their text is still indexed for search.
       if (!row.aiEnabled) return 'nothing-to-analyse';
@@ -282,7 +283,7 @@ export class AnalyzeEntryProcessor extends EntryJobProcessor {
 
     return {
       entryId: entry.id,
-      type: entry.type,
+      written,
       status: entry.status,
       diaryId: entry.diaryId,
       entryDate: entry.entryDate,

@@ -31,6 +31,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DiaryCard, type DiaryCardActions } from './diary-card';
 import { DiaryFormDialog } from './diary-form-dialog';
+import { QuickCapture } from '../quick-capture/quick-capture';
 import { useDeleteDiary, useDiaries, useReorderDiaries, useSetArchived } from './diary-queries';
 
 export function DiariesDashboard() {
@@ -70,9 +71,10 @@ export function DiariesDashboard() {
 
   return (
     <div className="mx-auto grid max-w-5xl gap-6">
+      <QuickCapture diaries={active} />
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Your diaries</h1>
+          <h2 className="text-xl font-semibold tracking-tight">Your diaries</h2>
           <p className="text-muted-foreground text-sm">One for each part of your life.</p>
         </div>
         <Button
@@ -100,7 +102,7 @@ export function DiariesDashboard() {
       ) : active.length === 0 ? (
         <div className="grid justify-items-center gap-3 rounded-xl border border-dashed p-10 text-center">
           <BookPlusIcon className="text-primary size-10" aria-hidden />
-          <h2 className="text-lg font-semibold">Start your first diary</h2>
+          <h3 className="text-lg font-semibold">Start your first diary</h3>
           <p className="text-muted-foreground max-w-sm text-sm">
             Keep a personal journal, a gym log, a travel book or a startup diary. Each one has its
             own look and its own AI settings.

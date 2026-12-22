@@ -113,9 +113,7 @@ test.describe('entry detail and live status', () => {
 
     await expect(voiceNote(page)).toContainText('Failed', { timeout: 60_000 });
     await voiceNote(page).getByRole('button').click();
-    await expect(page.getByRole('dialog').getByRole('alert')).toContainText(
-      'couldn’t be read as audio or video',
-    );
+    await expect(page.getByRole('dialog').getByRole('alert')).toContainText('couldn’t be read');
     await expect(page.getByRole('dialog').getByRole('button', { name: 'Retry' })).toBeVisible();
   });
 });

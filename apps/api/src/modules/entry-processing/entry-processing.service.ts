@@ -12,6 +12,7 @@ import {
   AppError,
   entryInsightSchema,
   type EntryInsightResponse,
+  type EntryType,
   type PipelineStep,
   type ReanalyzeEntryResponse,
   type RetryEntryResponse,
@@ -81,7 +82,7 @@ async function resumePoint(
   const processed = kinds.has('audio_normalized') || kinds.has('audio_stt');
   if (!processed) {
     if (kinds.has('original_inbox')) return { step: 'process_media', status: 'UPLOADED' };
-    throw new AppError('VALIDATION_FAILED', 'This recording needs to be uploaded again');
+    throw new AppError('VALIDATION_FAILED', 'This file needs to be uploaded again');
   }
   const [transcript] = await tx
     .select({ entryId: transcripts.entryId })
@@ -122,13 +123,16 @@ export interface ReanalyzeDeps {
   gateway: AiGateway;
 }
 
+/** Entries analysed from what the user typed: text, and the caption of a photo. */
+const isWritten = (entry: { type: EntryType }) => entry.type === 'text' || entry.type === 'image';
+
 /** Throws unless the entry can be analysed again now. */
 async function assertReanalyzable(tx: Transaction, entryId: string) {
   const entry = await requireEntryForUpdate(tx, entryId);
   const diary = await requireDiary(tx, entry.diaryId);
   if (diary.locked) throw new AppError('DIARY_LOCKED', 'This diary is locked');
   if (!diary.aiEnabled) throw new AppError('AI_CONSENT_REQUIRED', 'AI is off for this diary');
-  if (entry.type === 'text') {
+  if (isWritten(entry)) {
     if (!entry.contentEnc || !entry.wordCount) {
       throw new AppError('VALIDATION_FAILED', 'This entry has no text to analyse');
     }
@@ -152,7 +156,7 @@ async function assertReanalyzable(tx: Transaction, entryId: string) {
 /**
  * ENT-7: analyse an entry again, for example after correcting its transcript. Charges the daily
  * `reanalyze` quota (refunded if queuing fails). A voice or video entry shows ANALYZING until the
- * fresh insight is saved; a text entry stays READY with its insight marked stale.
+ * fresh insight is saved; a text or photo entry stays READY with its insight marked stale.
  */
 export async function reanalyzeEntry(
   deps: ReanalyzeDeps,
@@ -167,7 +171,7 @@ export async function reanalyzeEntry(
       const entry = await assertReanalyzable(tx, entryId);
       // A stale insight is analysed even when the text is unchanged.
       await tx.update(entryInsights).set({ stale: true }).where(eq(entryInsights.entryId, entryId));
-      if (entry.type !== 'text') await transitionEntry(tx, entryId, 'ANALYZING');
+      if (!isWritten(entry)) await transitionEntry(tx, entryId, 'ANALYZING');
       await appendOutboxEvent(tx, { type: 'entry.reanalyze_requested', entryId, userId });
     });
   } catch (error) {

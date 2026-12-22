@@ -11,6 +11,7 @@ import { clearStoredUploads } from '../uploads/upload-store';
 import { waitForServer } from '../wake/wait-for-server';
 import { deviceName } from './device-name';
 import { sessionStore, type Session } from './session-store';
+import { APP_TIMEZONE } from '../pages/local-dates';
 
 let restoring: Promise<void> | null = null;
 const LOADING: Session = { status: 'loading' };
@@ -67,7 +68,7 @@ export function useSession() {
   const startGuest = useCallback(async ({ aiConsent }: Pick<GuestRequest, 'aiConsent'>) => {
     const { user } = await api.auth.startGuest({
       aiConsent,
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      timezone: APP_TIMEZONE,
       device: { name: deviceName(navigator.userAgent), platform: 'web' },
     });
     localStorage.setItem(SESSION_HINT, '1');

@@ -134,6 +134,20 @@ export function tiptapToPlainText(doc: TiptapDoc): string {
     .trim();
 }
 
+/** A document with one paragraph per line of `text`; the reverse of `tiptapToPlainText`. */
+export function plainTextToTiptap(text: string): TiptapDoc {
+  return {
+    type: 'doc',
+    content: text
+      .split(/\r?\n/)
+      .map((line) =>
+        line
+          ? { type: 'paragraph', content: [{ type: 'text', text: line }] }
+          : { type: 'paragraph' },
+      ),
+  };
+}
+
 const wordSegmenter = new Intl.Segmenter('und', { granularity: 'word' });
 
 /** Word count that also works for scripts without spaces between words. */

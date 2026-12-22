@@ -13,7 +13,12 @@ import {
   type Transaction,
 } from '@lifebook/db';
 import type { EntryJobData } from '@lifebook/jobs';
-import { mediaLimitsFor, type MediaKind, type MediaLimit } from '@lifebook/shared';
+import {
+  mediaLimitsFor,
+  type MediaKind,
+  type MediaLimit,
+  type UploadEntryType,
+} from '@lifebook/shared';
 import { storageKeys, type ObjectStore } from '@lifebook/storage';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { PermanentJobError, type JobError } from '../../runtime/job-errors';
@@ -25,6 +30,7 @@ import {
 import { sniffContainer, SNIFF_BYTES, type Demuxer } from './container-sniffer';
 import {
   canKeepVideo,
+  convertPhoto,
   convertVideoLightly,
   extractThumbnail,
   transcodeAudio,
@@ -33,7 +39,12 @@ import {
 import { DEFAULT_TOOLS, type MediaTools } from '../../media/media-tools';
 import { withTempDir } from '../../media/temp-dir';
 import { probeMedia } from './ffprobe';
-import { assertDuration, transcodeWindowSeconds, validateProbe } from './media-validation';
+import {
+  assertDuration,
+  transcodeWindowSeconds,
+  validatePhoto,
+  validateProbe,
+} from './media-validation';
 import { storeEncrypted, type StoredObject } from './store-encrypted';
 
 const { diaries, entries, mediaAssets, uploads, users } = schema;
@@ -69,16 +80,17 @@ interface StoredOutput extends StoredObject {
 }
 
 interface Source {
-  type: 'audio' | 'video';
+  type: UploadEntryType;
   aiEnabled: boolean;
-  limit: MediaLimit;
+  isDemo: boolean;
   original: { storageKey: string; sizeBytes: number };
 }
 
 /**
  * `process_media` (docs/SPEC.md Section 13.4): checks an uploaded recording, converts it for
  * playback and speech recognition, stores the results encrypted under `media/`, removes the raw
- * upload and moves the entry on to transcription. Memory use stays flat: files are streamed
+ * upload and moves the entry on to transcription. A photo (ENT-14) is drawn again as a clean JPEG
+ * and is READY at once; its caption is then analysed and indexed like a text entry. Memory use stays flat: files are streamed
  * between storage, disk and ffmpeg. Safe to retry: each attempt starts from the raw upload and
  * only the final database step makes the results real.
  */
@@ -144,8 +156,8 @@ export class ProcessMediaProcessor extends EntryJobProcessor {
       .innerJoin(diaries, eq(diaries.id, entries.diaryId))
       .innerJoin(users, eq(users.id, entries.userId))
       .where(eq(entries.id, entryId));
-    if (entry?.type !== 'audio' && entry?.type !== 'video') {
-      throw new PermanentJobError('MEDIA_INVALID', 'The entry is not a voice or video entry');
+    if (!entry || entry.type === 'text') {
+      throw new PermanentJobError('MEDIA_INVALID', 'The entry has no file to process');
     }
     const [original] = await tx
       .select({ storageKey: mediaAssets.storageKey, sizeBytes: mediaAssets.sizeBytes })
@@ -161,7 +173,7 @@ export class ProcessMediaProcessor extends EntryJobProcessor {
     return {
       type: entry.type,
       aiEnabled: entry.aiEnabled,
-      limit: mediaLimitsFor(entry.type, { guest: entry.isDemo }),
+      isDemo: entry.isDemo,
       original,
     };
   }
@@ -188,7 +200,7 @@ export class ProcessMediaProcessor extends EntryJobProcessor {
       const { bytesRead } = await handle.read(head, 0, SNIFF_BYTES, 0);
       const demuxer = sniffContainer(head.subarray(0, bytesRead));
       if (!demuxer)
-        throw new PermanentJobError('MEDIA_INVALID', 'This is not an audio or video file');
+        throw new PermanentJobError('MEDIA_INVALID', 'This is not an audio, video or photo file');
       return { demuxer, sha256: hash.digest('hex') };
     } finally {
       await handle.close();
@@ -198,8 +210,10 @@ export class ProcessMediaProcessor extends EntryJobProcessor {
   async #convert(
     dir: string,
     demuxer: Demuxer,
-    { type, limit }: Pick<Source, 'type' | 'limit'>,
+    { type, isDemo }: Pick<Source, 'type' | 'isDemo'>,
   ): Promise<Output[]> {
+    if (type === 'image') return [await this.#convertPhoto(dir, demuxer)];
+    const limit: MediaLimit = mediaLimitsFor(type, { guest: isDemo });
     const input = {
       file: join(dir, 'original'),
       demuxer,
@@ -279,6 +293,24 @@ export class ProcessMediaProcessor extends EntryJobProcessor {
     return outputs;
   }
 
+  async #convertPhoto(dir: string, demuxer: Demuxer): Promise<Output> {
+    if (demuxer !== 'jpeg_pipe') throw new PermanentJobError('MEDIA_INVALID', 'Not a JPEG photo');
+    const original = join(dir, 'original');
+    validatePhoto(await probeMedia(this.#tools, original, demuxer));
+    const file = join(dir, 'photo.jpg');
+    await convertPhoto(this.#tools, original, file);
+    const { video } = await probeMedia(this.#tools, file, 'jpeg_pipe');
+    return {
+      kind: 'photo',
+      name: 'photo.jpg',
+      mime: 'image/jpeg',
+      file,
+      durationSeconds: null,
+      width: video?.width ?? null,
+      height: video?.height ?? null,
+    };
+  }
+
   /** Encrypts and uploads every output. `written` collects keys so a failure can clean up. */
   async #store(
     ctx: EntryJobContext,
@@ -310,7 +342,11 @@ export class ProcessMediaProcessor extends EntryJobProcessor {
     done: { sha256: string; stored: StoredOutput[] },
   ): Promise<boolean> {
     const [entry] = await tx
-      .select({ status: entries.status, deletedAt: entries.deletedAt })
+      .select({
+        status: entries.status,
+        deletedAt: entries.deletedAt,
+        contentHash: entries.contentHash,
+      })
       .from(entries)
       .where(eq(entries.id, ctx.entryId))
       .for('update');
@@ -349,6 +385,18 @@ export class ProcessMediaProcessor extends EntryJobProcessor {
       .update(uploads)
       .set({ sha256: done.sha256 })
       .where(and(eq(uploads.entryId, ctx.entryId), eq(uploads.status, 'completed')));
+
+    if (source.type === 'image') {
+      await transitionEntry(tx, ctx.entryId, 'READY');
+      if (entry.contentHash) {
+        await appendOutboxEvent(tx, {
+          type: 'entry.text_changed',
+          entryId: ctx.entryId,
+          userId: ctx.userId,
+        });
+      }
+      return true;
+    }
 
     const primary = done.stored.find((s) => s.output.kind !== 'thumbnail');
     await tx

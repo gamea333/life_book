@@ -77,6 +77,61 @@ async function startUpload(token: string, diaryId: string, overrides = {}) {
 }
 
 describe('uploads', () => {
+  it('takes a photo with a caption, which can be edited while the photo is processed', async () => {
+    const { token, diary } = await userWithDiary();
+    const body = {
+      ...uploadBody(diary.id),
+      title: undefined,
+      durationSeconds: undefined,
+      type: 'image',
+      mime: 'image/jpeg',
+      sizeBytes: 1234,
+      caption: 'Sunset at the ghat\nWith Asha',
+    };
+    const res = await init(token, body);
+    expect(res.statusCode).toBe(201);
+    const upload = res.json<UploadResponse>();
+    const created = await entry(token, body.entryId);
+    expect(created).toMatchObject({ type: 'image', status: 'UPLOADING', wordCount: 6 });
+    expect(JSON.stringify(created.content)).toContain('Sunset at the ghat');
+
+    await putPart(upload, 1);
+    expect((await complete(token, upload.id)).statusCode).toBe(202);
+    const edited = await app.inject({
+      method: 'PUT',
+      url: `/v1/entries/${body.entryId}`,
+      headers: bearer(token),
+      payload: {
+        diaryId: diary.id,
+        type: 'text',
+        entryDate: body.entryDate,
+        recordedAt: body.recordedAt,
+        tzOffsetMinutes: 330,
+        content: {
+          type: 'doc',
+          content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Better words' }] }],
+        },
+        version: created.version,
+      },
+    });
+    expect(edited.statusCode).toBe(200);
+    expect(edited.json<EntryResponse>()).toMatchObject({
+      type: 'image',
+      status: 'UPLOADED',
+      wordCount: 2,
+    });
+  });
+
+  it('refuses photos in other formats or too large, and captions on recordings', async () => {
+    const { token, diary } = await userWithDiary();
+    const code = async (overrides: object) =>
+      (await init(token, { ...uploadBody(diary.id), ...overrides })).json<Problem>().code;
+    const photo = { type: 'image', mime: 'image/jpeg', sizeBytes: 1000 };
+    expect(await code({ ...photo, mime: 'image/png' })).toBe('UNSUPPORTED_MEDIA_TYPE');
+    expect(await code({ ...photo, sizeBytes: 11 * MiB })).toBe('UPLOAD_TOO_LARGE');
+    expect(await code({ caption: 'Not a photo' })).toBe('VALIDATION_FAILED');
+  });
+
   it('uploads a voice entry in parts and hands it to processing', async () => {
     const { token, diary, userId } = await userWithDiary();
     const body = uploadBody(diary.id);

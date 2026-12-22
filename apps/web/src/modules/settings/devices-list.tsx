@@ -9,14 +9,17 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/lib/api';
+import { APP_TIMEZONE } from '../pages/local-dates';
 
 const devicesKey = ['devices'] as const;
 
 function lastSeen(device: DeviceResponse): string {
   const at = device.lastSeenAt ?? device.createdAt;
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
-    new Date(at),
-  );
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: APP_TIMEZONE,
+  }).format(new Date(at));
 }
 
 export function DevicesList() {

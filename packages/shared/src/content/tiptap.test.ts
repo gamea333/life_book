@@ -3,6 +3,7 @@ import {
   checkContentLimits,
   countWords,
   ENTRY_CONTENT_MAX_BYTES,
+  plainTextToTiptap,
   tiptapDocSchema,
   tiptapToPlainText,
   type TiptapDoc,
@@ -35,6 +36,14 @@ const doc: TiptapDoc = {
 };
 
 describe('tiptap documents', () => {
+  it('turns typed lines into a valid document and back', () => {
+    const typed = 'Sunset at the ghat\n\nWith Asha.';
+    const made = plainTextToTiptap(typed);
+    expect(tiptapDocSchema.safeParse(made).success).toBe(true);
+    expect(made.content).toHaveLength(3);
+    expect(tiptapToPlainText(made)).toBe(typed);
+  });
+
   it('accepts editor documents and extracts plain text per block', () => {
     expect(tiptapDocSchema.safeParse(doc).success).toBe(true);
     expect(tiptapToPlainText(doc)).toBe('Morning\nRan 5 km\nfelt great.\nstretch');

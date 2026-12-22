@@ -162,7 +162,7 @@ describe('POST /v1/entries/{id}/retry', () => {
     const lost = await voiceEntry('FAILED');
     const res = await post(`/v1/entries/${lost.entryId}/retry`, lost.headers);
     expect(res.statusCode).toBe(422);
-    expect(res.json()).toMatchObject({ detail: 'This recording needs to be uploaded again' });
+    expect(res.json()).toMatchObject({ detail: 'This file needs to be uploaded again' });
 
     const fine = await voiceEntry('READY');
     expect((await post(`/v1/entries/${fine.entryId}/retry`, fine.headers)).statusCode).toBe(400);

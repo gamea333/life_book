@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, addMonths, isLocalDate, monthGrid, monthRange, toLocalDate } from './local-dates';
+import {
+  addDays,
+  addMonths,
+  dateInIndia,
+  formatTime,
+  isLocalDate,
+  monthGrid,
+  monthRange,
+} from './local-dates';
 
 describe('local dates', () => {
-  it('uses the local calendar day, not UTC', () => {
-    expect(toLocalDate(new Date(2026, 11, 31, 23, 59))).toBe('2026-12-31');
+  it('uses the day and time in India, whatever the device is set to', () => {
+    expect(dateInIndia(new Date('2026-12-31T18:29:59Z'))).toBe('2026-12-31');
+    expect(dateInIndia(new Date('2026-12-31T18:30:00Z'))).toBe('2027-01-01');
+    expect(formatTime('2026-12-31T18:35:00Z')).toMatch(/^(12|00|0):05/);
   });
 
   it('adds days and months across boundaries', () => {

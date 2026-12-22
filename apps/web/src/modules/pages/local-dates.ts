@@ -1,4 +1,9 @@
-/** Calendar dates as `YYYY-MM-DD` strings in the user's local time (ENT-13). */
+/** Calendar dates as `YYYY-MM-DD` strings. The app runs on Indian time everywhere (ENT-13). */
+
+/** Decides which day an entry belongs to and how times are shown, whatever the device is set to. */
+export const APP_TIMEZONE = 'Asia/Kolkata';
+/** India's UTC offset; it has no daylight saving time. */
+export const APP_TZ_OFFSET_MINUTES = 330;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -6,11 +11,28 @@ export function isLocalDate(value: string): boolean {
   return ISO_DATE.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
 }
 
-/** Today on this device. */
-export function todayLocal(now = new Date()): string {
-  return toLocalDate(now);
+/** The date in India at a moment. */
+export function dateInIndia(moment: Date): string {
+  return new Date(moment.getTime() + APP_TZ_OFFSET_MINUTES * 60_000).toISOString().slice(0, 10);
 }
 
+/** Today in India. */
+export function todayInIndia(): string {
+  return dateInIndia(new Date());
+}
+
+const timeFormat = new Intl.DateTimeFormat(undefined, {
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZone: APP_TIMEZONE,
+});
+
+/** Time of day in India, such as `4:12 PM`. */
+export function formatTime(moment: Date | string): string {
+  return timeFormat.format(new Date(moment));
+}
+
+/** The calendar fields of a date made from year, month and day. */
 export function toLocalDate(date: Date): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');

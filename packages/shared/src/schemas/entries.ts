@@ -26,6 +26,7 @@ const versionSchema = z.number().int().positive();
 /** Create-or-update a text entry with a client-generated id (autosave; docs/SPEC.md Section 9.2). */
 export const putEntryRequestSchema = z.object({
   diaryId: z.uuid(),
+  /** Always `text`. The same request also edits the caption of an existing photo entry. */
   type: z.literal('text'),
   /** The user's local date at capture time (ENT-13). */
   entryDate: localDateSchema,

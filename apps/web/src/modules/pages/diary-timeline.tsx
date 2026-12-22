@@ -20,7 +20,7 @@ import {
   formatMonth,
   monthGrid,
   monthRange,
-  todayLocal,
+  todayInIndia,
 } from './local-dates';
 import { usePageRange } from './page-queries';
 
@@ -30,7 +30,7 @@ const entriesLabel = (count: number) => `${String(count)} ${count === 1 ? 'entry
 
 /** A diary's calendar: which days have pages, month by month, and a list of them (ENT-12). */
 export function DiaryTimeline({ diaryId }: { diaryId: string }) {
-  const today = todayLocal();
+  const today = todayInIndia();
   const [month, setMonth] = useState(() => monthRange(today).from);
   const { from, to } = monthRange(month);
   const pages = usePageRange(diaryId, from, to);

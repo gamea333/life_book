@@ -4,6 +4,7 @@ import { isApiError } from '@lifebook/api-client';
 import type { EntryResponse, TiptapDoc } from '@lifebook/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
+import { APP_TZ_OFFSET_MINUTES } from '../pages/local-dates';
 import { deleteDraft, writeDraft, type EntryDraft } from './entry-drafts';
 
 /** Quiet time after the last keystroke before saving (ENT-1). */
@@ -62,7 +63,7 @@ interface AutosaveOptions extends EntryTarget {
 
 const captureNow = (): Capture => ({
   recordedAt: new Date().toISOString(),
-  tzOffsetMinutes: -new Date().getTimezoneOffset(),
+  tzOffsetMinutes: APP_TZ_OFFSET_MINUTES,
 });
 
 /**

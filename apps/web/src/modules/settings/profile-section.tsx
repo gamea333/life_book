@@ -1,6 +1,6 @@
 'use client';
 
-import { selectableTimezones, type MeResponse } from '@lifebook/shared';
+import type { MeResponse } from '@lifebook/shared';
 import { useState, type SyntheticEvent } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -9,21 +9,18 @@ import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
 import { useSession } from '../auth/use-session';
 
-const TIMEZONES = selectableTimezones();
-
-/** Name and home timezone; the timezone decides which day an entry belongs to. */
+/** The user's name. The timezone is always India's; see `APP_TIMEZONE`. */
 export function ProfileSection({ user }: { user: MeResponse }) {
   const { refreshUser } = useSession();
   const [displayName, setDisplayName] = useState(user.displayName);
-  const [timezone, setTimezone] = useState(user.timezone);
   const [busy, setBusy] = useState(false);
-  const changed = displayName.trim() !== user.displayName || timezone !== user.timezone;
+  const changed = displayName.trim() !== user.displayName;
 
   const save = async (event: SyntheticEvent) => {
     event.preventDefault();
     setBusy(true);
     try {
-      await api.me.update({ displayName: displayName.trim(), timezone });
+      await api.me.update({ displayName: displayName.trim() });
       await refreshUser();
       toast.success('Profile saved');
     } catch {
@@ -47,24 +44,9 @@ export function ProfileSection({ user }: { user: MeResponse }) {
           }}
         />
       </FormField>
-      <FormField
-        label="Home timezone"
-        hint="Decides which day an entry belongs to and when summaries are written. Changing it affects new entries only."
-      >
-        <select
-          className="border-input bg-background h-9 rounded-md border px-3 text-sm"
-          value={timezone}
-          onChange={(e) => {
-            setTimezone(e.target.value);
-          }}
-        >
-          {(TIMEZONES.includes(timezone) ? TIMEZONES : [timezone, ...TIMEZONES]).map((zone) => (
-            <option key={zone} value={zone}>
-              {zone.replaceAll('_', ' ')}
-            </option>
-          ))}
-        </select>
-      </FormField>
+      <p className="text-muted-foreground text-sm">
+        Dates and times follow Indian time (IST) wherever you are.
+      </p>
       <Button
         type="submit"
         className="justify-self-start"

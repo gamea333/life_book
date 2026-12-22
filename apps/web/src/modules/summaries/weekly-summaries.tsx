@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDiaries } from '../diaries/diary-queries';
-import { todayLocal } from '../pages/local-dates';
+import { todayInIndia } from '../pages/local-dates';
 import { RegenerateButton } from './regenerate-button';
 import { MOOD_TREND_TEXT, moodWord, useWeeklySummaries } from './summary-queries';
 
@@ -115,7 +115,7 @@ function WeekCard({
 
 /** A diary's weekly summaries (AI-3), newest first. */
 export function WeeklySummaries({ diaryId }: { diaryId: string }) {
-  const thisWeek = weekStartOf(todayLocal());
+  const thisWeek = weekStartOf(todayInIndia());
   const [weeks, setWeeks] = useState(WEEKS_PER_PAGE);
   const from = addDays(thisWeek, -7 * (weeks - 1));
   const summaries = useWeeklySummaries(diaryId, from, addDays(thisWeek, 6));

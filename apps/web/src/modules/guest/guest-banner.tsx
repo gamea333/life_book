@@ -8,11 +8,13 @@ import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { diaryKeys } from '../diaries/diary-queries';
 import { EndDemoButton } from './end-demo-button';
+import { APP_TIMEZONE } from '../pages/local-dates';
 
 const endsAt = new Intl.DateTimeFormat(undefined, {
   weekday: 'long',
   hour: 'numeric',
   minute: '2-digit',
+  timeZone: APP_TIMEZONE,
 });
 
 /** Tells a guest when the demo ends, and offers sample entries to explore (DEMO-3). */

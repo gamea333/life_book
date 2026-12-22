@@ -39,6 +39,7 @@ export const mediaKind = pgEnum('media_kind', [
   'audio_stt',
   'video_720p',
   'thumbnail',
+  'photo',
 ]);
 
 export const uploadStatus = pgEnum('upload_status', [

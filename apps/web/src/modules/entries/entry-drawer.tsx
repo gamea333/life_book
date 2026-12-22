@@ -11,21 +11,28 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ENTRY_STATUS_LABELS, failureMessage, isProcessing } from './entry-status';
 import {
+  isRecording,
   useAiQuota,
   useInsight,
   useReanalyzeEntry,
   useRetryEntry,
   useTranscript,
 } from './entry-queries';
+import { formatTime } from '../pages/local-dates';
+import { EntryPhoto } from './entry-photo';
 import { InsightView } from './insight-view';
 import { MediaPlayer } from './media-player';
 import { TranscriptView } from './transcript-view';
 
-const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
-
 const entryName = (entry: EntryResponse) =>
   entry.title ??
-  (entry.type === 'video' ? 'Video' : entry.type === 'audio' ? 'Voice note' : 'Entry');
+  (entry.type === 'video'
+    ? 'Video'
+    : entry.type === 'audio'
+      ? 'Voice note'
+      : entry.type === 'image'
+        ? 'Photo'
+        : 'Entry');
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -47,7 +54,7 @@ function EntryDetail({ entry, startAt }: { entry: EntryResponse; startAt: number
   const quota = useAiQuota();
   const retry = useRetryEntry(entry);
   const reanalyze = useReanalyzeEntry(entry);
-  const isMedia = entry.type !== 'text';
+  const isMedia = isRecording(entry);
   const processing = isProcessing(entry.status);
   const left = quota.data?.quotas.find((q) => q.action === 'reanalyze');
 
@@ -87,6 +94,8 @@ function EntryDetail({ entry, startAt }: { entry: EntryResponse; startAt: number
       {isMedia && (
         <MediaPlayer entry={entry} mediaRef={mediaRef} startAt={startAt} onTime={setTime} />
       )}
+
+      {entry.type === 'image' && <EntryPhoto entry={entry} />}
 
       {isMedia && (transcript.data || transcript.isLoading) && (
         <Section title="Transcript">
@@ -173,7 +182,7 @@ export function EntryDrawer({ entry, open, startAt, onClose }: EntryDrawerProps)
               </DialogPrimitive.Title>
               <DialogPrimitive.Description className="text-muted-foreground text-sm">
                 {entry
-                  ? `${timeFormat.format(new Date(entry.recordedAt))} · ${ENTRY_STATUS_LABELS[entry.status]}`
+                  ? `${formatTime(entry.recordedAt)} · ${ENTRY_STATUS_LABELS[entry.status]}`
                   : 'This entry isn’t on this page.'}
               </DialogPrimitive.Description>
             </div>

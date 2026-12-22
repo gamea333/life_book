@@ -12,7 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useDiaries } from '../diaries/diary-queries';
 import { EditorToolbar } from '../editor/editor-toolbar';
 import { DayPage } from './day-page';
-import { addDays, formatLongDate, isLocalDate, todayLocal } from './local-dates';
+import { addDays, formatLongDate, isLocalDate, todayInIndia } from './local-dates';
 import { PageFlip, type FlipDirection } from './page-flip';
 import { prefetchDayPage } from './page-queries';
 
@@ -40,7 +40,7 @@ export function DayPageView({ diaryId, initialDate }: { diaryId: string; initial
   const diary = diaries.data?.find((d) => d.id === diaryId);
   const queryClient = useQueryClient();
   const [activeEditor, setActiveEditor] = useState<Editor | null>(null);
-  const today = todayLocal();
+  const today = todayInIndia();
 
   const go = useCallback(
     (next: string) => {

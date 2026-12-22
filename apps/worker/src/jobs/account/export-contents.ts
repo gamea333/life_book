@@ -13,7 +13,7 @@ import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 const { diaries, entries, entryInsights, mediaAssets, summaries, transcripts, users } = schema;
 
 /** Media kinds worth exporting: what the app plays, not working copies or thumbnails. */
-const EXPORTED_MEDIA = ['audio_normalized', 'video_720p'] as const;
+const EXPORTED_MEDIA = ['audio_normalized', 'video_720p', 'photo'] as const;
 
 export interface ExportedMedia {
   assetId: string;

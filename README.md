@@ -1,6 +1,6 @@
 # Lifebook
 
-A privacy-first, AI-assisted personal life diary. Keep multiple independent diaries ("Lives"), capture memories by voice, video or writing, and let an assistant transcribe, summarise and answer questions about your life — with every entry encrypted per user.
+A privacy-first, AI-assisted personal life diary. Keep multiple independent diaries ("Lives"), capture memories by voice, video, photo or writing, and let an assistant transcribe, summarise and answer questions about your life — with every entry encrypted per user.
 
 **[Try the live demo](https://lifebookofours.netlify.app)**: no sign-up. You get a private, empty diary for 24 hours. It runs on free servers that sleep when unused, so the first start can take about a minute.
 
@@ -8,7 +8,7 @@ A privacy-first, AI-assisted personal life diary. Keep multiple independent diar
 
 ## What it does
 
-- Record your voice or a video in the browser, upload a file, or write on a ruled page.
+- Write, save a voice note or add a photo with a caption in one tap from the home page; record a video or upload a file on any day's page.
 - Speech becomes a transcript you can correct and play from any line. Days and weeks get summaries.
 - Search by word and by meaning, and ask questions. Answers come only from your entries and link to them.
 - AI is off until you agree to it. Locked diaries are encrypted in the browser, so the server cannot read them.

@@ -1,4 +1,4 @@
-import type { MediaEntryType, MediaLimit } from '@lifebook/shared';
+import { PHOTO_LIMITS, type MediaEntryType, type MediaLimit } from '@lifebook/shared';
 import { PermanentJobError } from '../../runtime/job-errors';
 
 /** What ffprobe found in a file (see ffprobe.ts). */
@@ -73,6 +73,20 @@ export function validateProbe(probe: MediaProbe, type: MediaEntryType, limit: Le
     );
   }
   if (probe.durationSeconds !== null) assertDuration(probe.durationSeconds, type, limit);
+}
+
+/** A photo is one JPEG picture, small enough to decode on a small server (ENT-14). */
+export function validatePhoto(probe: MediaProbe): void {
+  if (probe.video?.codec !== 'mjpeg') {
+    throw new PermanentJobError('MEDIA_INVALID', 'A photo entry needs a JPEG picture');
+  }
+  const { width, height } = probe.video;
+  if (Math.min(width, height) < 1 || Math.max(width, height) > PHOTO_LIMITS.maxSide) {
+    throw new PermanentJobError(
+      'MEDIA_INVALID',
+      `A photo can be at most ${String(PHOTO_LIMITS.maxSide)} pixels on each side`,
+    );
+  }
 }
 
 export function assertDuration(

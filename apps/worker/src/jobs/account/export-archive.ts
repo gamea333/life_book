@@ -13,7 +13,7 @@ const README = `Lifebook export
 lifebook.json   Everything as data: account, diaries, entries (text, transcripts, insights),
                 and daily and weekly summaries. Media entries list their files under "files".
 days/           One Markdown file per diary and day, easy to read anywhere.
-media/          Voice and video recordings, decrypted, by diary and day.
+media/          Voice and video recordings and photos, decrypted, by diary and day.
 
 Entries of locked diaries stay encrypted ("lockedContent"): only the diary's passphrase opens
 them, and Lifebook never had it. The diary's "lock" holds the Argon2id settings a client
@@ -29,6 +29,7 @@ const EXTENSIONS: Record<string, string> = {
   'audio/wav': 'wav',
   'video/mp4': 'mp4',
   'video/webm': 'webm',
+  'image/jpeg': 'jpg',
 };
 
 /** A file-name-safe version of a diary name, kept readable. */
@@ -58,7 +59,9 @@ function entryHeading(entry: ExportedEntry): string {
         ? 'Voice note'
         : entry.type === 'video'
           ? 'Video'
-          : 'Entry';
+          : entry.type === 'image'
+            ? 'Photo'
+            : 'Entry';
   return `## ${localTime(entry)} · ${entry.title ?? kind}`;
 }
 

@@ -167,7 +167,7 @@ export class EmbedEntryProcessor extends EntryJobProcessor {
       .join('\n');
     add('text', chunkText(written));
 
-    if (entry.type !== 'text') {
+    if (entry.type === 'audio' || entry.type === 'video') {
       const [transcript] = await tx
         .select({ segmentsEnc: transcripts.segmentsEnc, keyVersion: transcripts.keyVersion })
         .from(transcripts)

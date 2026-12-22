@@ -6,6 +6,7 @@ import {
   isAllowedMimeType,
   GUEST_LIMITS,
   mediaLimitsFor,
+  PHOTO_LIMITS,
   type CreateUploadRequest,
   type PartUrl,
   type PartUrlsResponse,
@@ -119,6 +120,21 @@ const inMinutes = (seconds: number) =>
   seconds === 60 ? '1 minute' : `${String(seconds / 60)} minutes`;
 
 function checkLimits(body: CreateUploadRequest, guest: boolean): void {
+  if (body.type === 'image') {
+    if (!isAllowedMimeType('image', body.mime)) {
+      throw new AppError(
+        'UNSUPPORTED_MEDIA_TYPE',
+        `Photos must be one of: ${PHOTO_LIMITS.mimeTypes.join(', ')}`,
+      );
+    }
+    if (body.sizeBytes > PHOTO_LIMITS.maxBytes) {
+      throw new AppError(
+        'UPLOAD_TOO_LARGE',
+        `Photos are limited to ${String(PHOTO_LIMITS.maxBytes / 1024 / 1024)} MB`,
+      );
+    }
+    return;
+  }
   const limits = mediaLimitsFor(body.type, { guest });
   if (!isAllowedMimeType(body.type, body.mime)) {
     throw new AppError(
@@ -165,7 +181,7 @@ async function committedBytes(tx: Transaction, userId: string, now: Date) {
 }
 
 /**
- * Starts the upload of a voice or video entry's file, creating the entry if needed (POST
+ * Starts the upload of a voice, video or photo entry's file, creating the entry if needed (POST
  * /uploads). Repeating the call for a file already uploading resumes that upload, so retries
  * and app restarts are safe. Must run inside withUser(userId).
  */

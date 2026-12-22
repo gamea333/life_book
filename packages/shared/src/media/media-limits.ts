@@ -27,11 +27,25 @@ export const MEDIA_LIMITS = {
 
 export type MediaEntryType = keyof typeof MEDIA_LIMITS;
 
+/**
+ * Photo entries (ENT-14). Clients shrink a photo and send it as an upright JPEG, which also keeps
+ * uploads small and leaves its location behind; `maxSide` keeps decoding within a small server.
+ */
+export const PHOTO_LIMITS = {
+  maxBytes: 10 * 1024 * 1024,
+  maxSide: 4096,
+  mimeTypes: ['image/jpeg'],
+} as const;
+
+/** Entries that start with a file. */
+export type UploadEntryType = MediaEntryType | 'image';
+
 /** `Audio/WebM;codecs=opus` → `audio/webm` (MediaRecorder adds codec parameters). */
 export function baseMimeType(mime: string): string {
   return (mime.split(';')[0] ?? '').trim().toLowerCase();
 }
 
-export function isAllowedMimeType(type: MediaEntryType, mime: string): boolean {
-  return (MEDIA_LIMITS[type].mimeTypes as readonly string[]).includes(baseMimeType(mime));
+export function isAllowedMimeType(type: UploadEntryType, mime: string): boolean {
+  const { mimeTypes } = type === 'image' ? PHOTO_LIMITS : MEDIA_LIMITS[type];
+  return (mimeTypes as readonly string[]).includes(baseMimeType(mime));
 }

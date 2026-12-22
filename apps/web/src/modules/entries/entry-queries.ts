@@ -17,12 +17,16 @@ export const entryKeys = {
 };
 export const quotaKey = ['ai-quota'] as const;
 
+/** A voice or video entry: it plays, and has a transcript. */
+export const isRecording = (entry: Pick<EntryResponse, 'type'>) =>
+  entry.type === 'audio' || entry.type === 'video';
+
 /** Polling for a fresh insight stops after this many checks (about two minutes). */
 const INSIGHT_POLLS = 30;
 
 export function useTranscript(entry: EntryResponse) {
   const hasSpeech =
-    entry.type !== 'text' && ['ANALYZING', 'EMBEDDING', 'READY'].includes(entry.status);
+    isRecording(entry) && ['ANALYZING', 'EMBEDDING', 'READY'].includes(entry.status);
   return useQuery({
     queryKey: entryKeys.transcript(entry.id),
     queryFn: () => api.entries.transcript(entry.id),
@@ -44,12 +48,13 @@ export function useInsight(entryId: string) {
   });
 }
 
-/** The file to play: the 720p video, or the normalised audio. */
+/** The file to play or show: the 720p video, the normalised audio, or the photo. */
 export function pickPlayable(assets: MediaAssetResponse[]): MediaAssetResponse | undefined {
   return (
     assets.find((a) => a.kind === 'video_720p') ??
     assets.find((a) => a.kind === 'audio_normalized') ??
-    assets.find((a) => a.kind === 'audio_stt')
+    assets.find((a) => a.kind === 'audio_stt') ??
+    assets.find((a) => a.kind === 'photo')
   );
 }
 
@@ -124,7 +129,7 @@ export function useReanalyzeEntry(entry: EntryResponse) {
   return useMutation({
     mutationFn: () => api.entries.reanalyze(entry.id),
     onSuccess: () => {
-      if (entry.type !== 'text') storeEntry(queryClient, entry, { status: 'ANALYZING' });
+      if (isRecording(entry)) storeEntry(queryClient, entry, { status: 'ANALYZING' });
       void queryClient.invalidateQueries({ queryKey: entryKeys.insight(entry.id) });
     },
     onSettled: () => {

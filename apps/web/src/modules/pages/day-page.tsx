@@ -2,7 +2,15 @@
 
 import type { DiaryResponse, EntryResponse } from '@lifebook/shared';
 import type { Editor } from '@tiptap/react';
-import { FileAudioIcon, LockIcon, MicIcon, PlusIcon, SparklesIcon, VideoIcon } from 'lucide-react';
+import {
+  FileAudioIcon,
+  ImageIcon,
+  LockIcon,
+  MicIcon,
+  PlusIcon,
+  SparklesIcon,
+  VideoIcon,
+} from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { Paper } from '@/components/paper/paper';
@@ -11,6 +19,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { EntryDraft } from '../editor/entry-drafts';
 import { EntryEditor } from '../editor/entry-editor';
 import { EntryDrawer } from '../entries/entry-drawer';
+import { EntryPhoto } from '../entries/entry-photo';
+import { isRecording } from '../entries/entry-queries';
 import { ENTRY_STATUS_LABELS, isProcessing } from '../entries/entry-status';
 import { lockedEntryStore, useOpenedEntries } from '../locked/locked-entries';
 import { lockedKeys, useDiaryKey } from '../locked/locked-keys';
@@ -19,7 +29,7 @@ import { CaptureDialog, type CaptureMode } from '../recording/capture-dialog';
 import { DailySummaryCard } from '../summaries/daily-summary-card';
 import type { UploadView } from '../uploads/upload-manager';
 import { useUploads } from '../uploads/use-uploads';
-import { addDays, todayLocal } from './local-dates';
+import { addDays, formatTime, todayInIndia } from './local-dates';
 import { useDayPage, usePageDrafts, useStoreSavedEntry } from './page-queries';
 
 interface Slot {
@@ -27,8 +37,6 @@ interface Slot {
   entry: EntryResponse | null;
   draft?: EntryDraft;
 }
-
-const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 
 /** Saved entries, then unsaved local drafts, then empty new entries; each id once. */
 function pageSlots(entries: EntryResponse[], drafts: EntryDraft[], newIds: string[]): Slot[] {
@@ -63,7 +71,7 @@ export function DayPage({ diary, date, onFocusEditor }: DayPageProps) {
   const uploads = useUploads();
   const detail = useEntryDetailParam();
   // The API accepts dates up to one day ahead of the home timezone (ENT-13).
-  const writable = date <= addDays(todayLocal(), 1);
+  const writable = date <= addDays(todayInIndia(), 1);
   // Locked diaries: entries are opened and sealed on this device, and keep no local drafts.
   const locked = diary.locked;
   const key = useDiaryKey(diary.id);
@@ -125,20 +133,20 @@ export function DayPage({ diary, date, onFocusEditor }: DayPageProps) {
       )}
       <div className="grid gap-8">
         {slots.map((slot, index) => {
-          if (slot.entry && slot.entry.type !== 'text')
-            return (
-              <MediaEntry
-                key={slot.id}
-                entry={slot.entry}
-                upload={uploads.find((u) => u.entryId === slot.id)}
-                onOpen={() => {
-                  detail.open(slot.id);
-                }}
-              />
-            );
+          const media = slot.entry && slot.entry.type !== 'text' && (
+            <MediaEntry
+              key={slot.id}
+              entry={slot.entry}
+              upload={uploads.find((u) => u.entryId === slot.id)}
+              onOpen={() => {
+                detail.open(slot.id);
+              }}
+            />
+          );
+          if (slot.entry && isRecording(slot.entry)) return media;
           const recordedAt = slot.entry?.recordedAt ?? slot.draft?.recordedAt;
-          const time = recordedAt ? timeFormat.format(new Date(recordedAt)) : undefined;
-          return (
+          const time = recordedAt ? formatTime(recordedAt) : undefined;
+          const editor = (
             <EntryEditor
               key={slot.id}
               entryId={slot.id}
@@ -146,14 +154,19 @@ export function DayPage({ diary, date, onFocusEditor }: DayPageProps) {
               entryDate={date}
               entry={slot.entry}
               draft={slot.draft}
-              label={time ? `Entry at ${time}` : `New entry ${String(index + 1)}`}
-              heading={time ?? 'New entry'}
+              label={
+                time
+                  ? `${media ? 'Caption' : 'Entry'} at ${time}`
+                  : `New entry ${String(index + 1)}`
+              }
+              heading={media ? 'Caption' : (time ?? 'New entry')}
               onSaved={storeSaved}
               onFocusEditor={onFocusEditor}
               autoFocus={index === slots.length - 1 && addedIds.includes(slot.id)}
               store={store}
               actions={
                 slot.entry &&
+                !media &&
                 !locked && (
                   <Button
                     variant="ghost"
@@ -169,6 +182,14 @@ export function DayPage({ diary, date, onFocusEditor }: DayPageProps) {
                 )
               }
             />
+          );
+          if (!slot.entry || !media) return editor;
+          return (
+            <div key={slot.id}>
+              {media}
+              <EntryPhoto entry={slot.entry} />
+              {editor}
+            </div>
           );
         })}
       </div>
@@ -270,7 +291,7 @@ function useEntryDetailParam() {
   };
 }
 
-/** A voice or video entry: its time, title and where it is in upload and processing. */
+/** A voice, video or photo entry: its time, title and where it is in upload and processing. */
 function MediaEntry({
   entry,
   upload,
@@ -280,7 +301,7 @@ function MediaEntry({
   upload: UploadView | undefined;
   onOpen: () => void;
 }) {
-  const Icon = entry.type === 'video' ? VideoIcon : MicIcon;
+  const Icon = entry.type === 'video' ? VideoIcon : entry.type === 'image' ? ImageIcon : MicIcon;
   const status =
     upload && upload.phase !== 'done'
       ? upload.phase === 'failed'
@@ -295,8 +316,9 @@ function MediaEntry({
         onClick={onOpen}
         className="hover:text-paper-ink underline-offset-4 hover:underline"
       >
-        {timeFormat.format(new Date(entry.recordedAt))} ·{' '}
-        {entry.title ?? (entry.type === 'video' ? 'Video' : 'Voice note')}
+        {formatTime(entry.recordedAt)} ·{' '}
+        {entry.title ??
+          (entry.type === 'video' ? 'Video' : entry.type === 'image' ? 'Photo' : 'Voice note')}
       </button>
       <span
         className={

@@ -1,6 +1,14 @@
 'use client';
 
-import { CheckIcon, MicIcon, RotateCwIcon, VideoIcon, WifiOffIcon, XIcon } from 'lucide-react';
+import {
+  CheckIcon,
+  ImageIcon,
+  MicIcon,
+  RotateCwIcon,
+  VideoIcon,
+  WifiOffIcon,
+  XIcon,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { uploadManager, type UploadView } from './upload-manager';
@@ -39,7 +47,7 @@ function statusText(upload: UploadView, retryIn: number | undefined): string {
 
 function UploadRow({ upload }: { upload: UploadView }) {
   const retryIn = useSecondsUntil(upload.retryAt);
-  const Icon = upload.type === 'video' ? VideoIcon : MicIcon;
+  const Icon = upload.type === 'video' ? VideoIcon : upload.type === 'image' ? ImageIcon : MicIcon;
   const status = statusText(upload, retryIn);
   return (
     <li className="grid gap-1.5 py-2">

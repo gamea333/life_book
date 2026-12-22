@@ -2,7 +2,7 @@
 
 import type { EntryType, SearchResult } from '@lifebook/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { FileTextIcon, MicIcon, SearchIcon, VideoIcon } from 'lucide-react';
+import { FileTextIcon, ImageIcon, MicIcon, SearchIcon, VideoIcon } from 'lucide-react';
 import Link from 'next/link';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
@@ -37,7 +37,7 @@ const NO_FILTERS: Filters = { diaryId: '', type: '', from: '', to: '' };
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
 const selectClass = 'border-input bg-background h-8 rounded-md border px-2 text-xs';
 
-const TYPE_ICONS = { text: FileTextIcon, audio: MicIcon, video: VideoIcon, image: FileTextIcon };
+const TYPE_ICONS = { text: FileTextIcon, audio: MicIcon, video: VideoIcon, image: ImageIcon };
 
 function Highlighted({ text, query }: { text: string; query: string }) {
   return (
@@ -181,6 +181,7 @@ export function SearchDialog({
               <option value="text">Written</option>
               <option value="audio">Voice</option>
               <option value="video">Video</option>
+              <option value="image">Photo</option>
             </select>
             <label className="text-muted-foreground flex items-center gap-1 text-xs">
               From

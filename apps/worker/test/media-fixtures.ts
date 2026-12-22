@@ -30,7 +30,7 @@ const picture = (size: string, seconds: number) => [
 export interface Fixture {
   file: string;
   mime: string;
-  type: 'audio' | 'video';
+  type: 'audio' | 'video' | 'image';
   /** Length in seconds. */
   seconds: number;
 }
@@ -66,6 +66,10 @@ export function makeGoodFixtures(dir: string): Record<string, Fixture> {
   video('portrait.mp4', '360x640', 'mp4');
   video('hd.mp4', '1920x1080', 'mp4');
   ffmpeg([
+    ...picture('3000x1500', 1),
+    ...['-frames:v', '1', '-metadata', 'comment=GPS 12.97 77.59', '-f', 'image2', at('photo.jpg')],
+  ]);
+  ffmpeg([
     ...picture('320x180', 2),
     ...sine(2),
     '-c:v',
@@ -89,6 +93,7 @@ export function makeGoodFixtures(dir: string): Record<string, Fixture> {
     'webm/vp8': { file: at('clip.webm'), mime: 'video/webm', type: 'video', seconds: 2 },
     portrait: { file: at('portrait.mp4'), mime: 'video/mp4', type: 'video', seconds: 2 },
     hd: { file: at('hd.mp4'), mime: 'video/mp4', type: 'video', seconds: 2 },
+    photo: { file: at('photo.jpg'), mime: 'image/jpeg', type: 'image', seconds: 0 },
   };
 }
 
@@ -98,7 +103,7 @@ export async function makeBadFixtures(
   goodMp4: string,
 ): Promise<Record<string, Fixture>> {
   const at = (name: string) => join(dir, name);
-  const bad = (file: string, mime: string, type: 'audio' | 'video' = 'audio'): Fixture => ({
+  const bad = (file: string, mime: string, type: Fixture['type'] = 'audio'): Fixture => ({
     file,
     mime,
     type,
@@ -120,13 +125,15 @@ export async function makeBadFixtures(
   );
   // A real MP4 cut off before its index.
   await writeFile(at('cut.mp4'), (await readFile(goodMp4)).subarray(0, 1500));
-  // Video entry holding sound only.
+  ffmpeg([...picture('5000x100', 1), '-frames:v', '1', '-f', 'image2', at('huge.jpg')]);
   return {
     noise: bad(at('noise.webm'), 'audio/webm'),
     program: bad(at('program.mp4'), 'video/mp4', 'video'),
     notes: bad(at('notes.mp3'), 'audio/mpeg'),
     playlist: bad(at('playlist.m4a'), 'audio/mp4'),
     cut: bad(at('cut.mp4'), 'video/mp4', 'video'),
+    'video as photo': bad(goodMp4, 'image/jpeg', 'image'),
+    'huge photo': bad(at('huge.jpg'), 'image/jpeg', 'image'),
   };
 }
 

@@ -151,3 +151,25 @@ export async function extractThumbnail(
   ];
   await run(tools, args, output);
 }
+
+/**
+ * A photo drawn again as a new JPEG of at most 2048 pixels a side, so nothing else that was in the
+ * uploaded file (location, device, trailing data) is kept.
+ */
+export async function convertPhoto(
+  tools: MediaTools,
+  photoFile: string,
+  output: string,
+): Promise<void> {
+  const args = [
+    ...GLOBAL,
+    ...flags('-threads 1 -protocol_whitelist file -f jpeg_pipe -i'),
+    photoFile,
+    ...STRIP_METADATA,
+    ...flags('-map 0:v:0 -frames:v 1'),
+    ...['-vf', "scale=w='min(2048,iw)':h='min(2048,ih)':force_original_aspect_ratio=decrease"],
+    ...flags('-pix_fmt yuvj420p -q:v 4 -f image2 -update 1'),
+    output,
+  ];
+  await run(tools, args, output);
+}

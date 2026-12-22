@@ -31,12 +31,27 @@ interface RecorderPanelProps {
   onSave: (recording: Recording) => void;
   /** Whether there is a recording in progress or not yet saved. */
   onUnsavedChange?: (unsaved: boolean) => void;
+  /** Starts recording as soon as it appears, when the user already asked for that. */
+  autoStart?: boolean;
 }
 
 /** Record a voice note or a video, check it, then keep it as an entry. */
-export function RecorderPanel({ type, onSave, onUnsavedChange }: RecorderPanelProps) {
+export function RecorderPanel({
+  type,
+  onSave,
+  onUnsavedChange,
+  autoStart = false,
+}: RecorderPanelProps) {
   const recorder = useMediaRecorder(type);
-  const { status, stream, recording } = recorder;
+  const { status, stream, recording, start } = recorder;
+  useEffect(() => {
+    if (!autoStart) return;
+    // Deferred, so a panel that is mounted and dropped at once never opens the microphone.
+    const timer = setTimeout(() => void start(), 0);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [autoStart, start]);
   const capturing = status === 'recording' || status === 'paused';
   const unsaved = capturing || status === 'recorded';
   useEffect(() => {

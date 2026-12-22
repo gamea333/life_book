@@ -3,6 +3,7 @@
 import type { AiQuotaAction } from '@lifebook/shared';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAiQuota } from '../entries/entry-queries';
+import { APP_TIMEZONE } from '../pages/local-dates';
 
 const ACTION_LABELS: Record<AiQuotaAction, string> = {
   ask: 'Questions to your diaries',
@@ -12,7 +13,11 @@ const ACTION_LABELS: Record<AiQuotaAction, string> = {
   video_minutes: 'Minutes of video transcribed',
 };
 
-const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+const timeFormat = new Intl.DateTimeFormat(undefined, {
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZone: APP_TIMEZONE,
+});
 
 /** Today's AI allowance: what has been used and what is left. */
 export function UsageSection() {

@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
 import { applyServerFieldErrors } from '@/lib/form-errors';
 import { authErrorMessage } from './error-messages';
+import { APP_TIMEZONE } from '../pages/local-dates';
 
 const schema = registerRequestSchema.omit({ timezone: true });
 type SignupValues = z.infer<typeof schema>;
@@ -29,7 +30,7 @@ export function SignupForm() {
     try {
       await api.auth.register({
         ...values,
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        timezone: APP_TIMEZONE,
       });
       setSentTo(values.email);
     } catch (e) {

@@ -30,12 +30,12 @@ export function failureMessage(code: string | null): string {
     case 'UPLOAD_EXPIRED':
       return 'The upload didn’t finish in time. Record or upload it again.';
     case 'MEDIA_INVALID':
-      return 'This file couldn’t be read as audio or video. Try another file.';
+      return 'This file couldn’t be read. Try another file.';
     case 'MEDIA_TOO_LONG':
       return 'This recording is longer than the limit for its type.';
     case 'MEDIA_PROCESSING_FAILED':
     case 'MEDIA_TOOL_UNAVAILABLE':
-      return 'Preparing the recording failed.';
+      return 'Preparing the file failed.';
     case 'TRANSCRIPTION_FAILED':
       return 'Transcribing the recording failed.';
     case 'ANALYSIS_FAILED':

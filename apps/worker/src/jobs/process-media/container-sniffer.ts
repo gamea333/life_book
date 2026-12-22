@@ -1,5 +1,5 @@
 /** ffmpeg demuxers we accept; each is forced with `-f` so the file cannot pick another one. */
-export type Demuxer = 'matroska' | 'mov' | 'ogg' | 'mp3' | 'wav' | 'aac';
+export type Demuxer = 'matroska' | 'mov' | 'ogg' | 'mp3' | 'wav' | 'aac' | 'jpeg_pipe';
 
 /** Bytes needed to recognise every supported container. */
 export const SNIFF_BYTES = 16;
@@ -18,6 +18,7 @@ export function sniffContainer(head: Uint8Array): Demuxer | null {
   if (b.toString('latin1', 0, 4) === 'OggS') return 'ogg';
   if (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WAVE') return 'wav';
   if (MP4_ATOMS.has(b.toString('latin1', 4, 8))) return 'mov'; // MP4, M4A, QuickTime
+  if (b.readUIntBE(0, 3) === 0xffd8ff) return 'jpeg_pipe';
   if (b.toString('latin1', 0, 3) === 'ID3') return 'mp3';
   if (b[0] === 0xff && ((b[1] ?? 0) & 0xe0) === 0xe0) {
     // MPEG audio frames and AAC (ADTS) share a sync word; ADTS has layer bits 00.

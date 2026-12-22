@@ -1,6 +1,7 @@
 import type { MediaEntryType } from '@lifebook/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { captureErrorMessage, pickRecorderMime } from './capture-rules';
+import type { QueuedFile } from '../uploads/queue-entry';
+import { captureErrorMessage, formatDuration, pickRecorderMime } from './capture-rules';
 import { useMediaLimits } from './use-media-limits';
 
 export type RecorderStatus =
@@ -13,6 +14,16 @@ export interface Recording {
   durationSeconds: number;
   startedAt: Date;
 }
+
+/** A finished recording, ready to be saved as an entry. */
+export const recordedFile = (type: MediaEntryType, recording: Recording): QueuedFile => ({
+  type,
+  label: `${type === 'audio' ? 'Voice note' : 'Video'} · ${formatDuration(recording.durationSeconds)}`,
+  file: recording.blob,
+  mime: recording.mime,
+  durationSeconds: recording.durationSeconds,
+  recordedAt: recording.startedAt,
+});
 
 const CONSTRAINTS: Record<MediaEntryType, MediaStreamConstraints> = {
   audio: { audio: { echoCancellation: true, noiseSuppression: true } },

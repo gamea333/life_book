@@ -12,11 +12,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { uploadManager } from '../uploads/upload-manager';
-import { formatDuration } from './capture-rules';
+import { queueEntry, type QueuedFile } from '../uploads/queue-entry';
 import { MediaFilePicker, type PickedFile } from './media-file-picker';
 import { RecorderPanel } from './recorder-panel';
-import type { Recording } from './use-media-recorder';
+import { recordedFile, type Recording } from './use-media-recorder';
 
 export type CaptureMode = 'voice' | 'video' | 'file';
 
@@ -40,27 +39,9 @@ export function CaptureDialog({ diaryId, entryDate, mode, onModeChange }: Captur
   const mayLeave = () =>
     !unsavedRef.current || window.confirm('Discard this recording? It hasn’t been saved.');
 
-  const queue = async (input: {
-    type: MediaEntryType;
-    label: string;
-    file: Blob;
-    mime: string;
-    durationSeconds: number | undefined;
-    recordedAt: Date;
-  }) => {
+  const queue = async (input: QueuedFile) => {
     try {
-      await uploadManager.add({
-        entryId: crypto.randomUUID(),
-        diaryId,
-        entryDate,
-        type: input.type,
-        recordedAt: input.recordedAt.toISOString(),
-        tzOffsetMinutes: -input.recordedAt.getTimezoneOffset(),
-        label: input.label,
-        mime: input.mime,
-        durationSeconds: input.durationSeconds,
-        file: input.file,
-      });
+      await queueEntry(diaryId, input, entryDate);
       onModeChange(null);
     } catch {
       toast.error('Couldn’t keep that recording on this device. Check free space and try again.');
@@ -68,14 +49,7 @@ export function CaptureDialog({ diaryId, entryDate, mode, onModeChange }: Captur
   };
 
   const saveRecording = (type: MediaEntryType) => (recording: Recording) => {
-    void queue({
-      type,
-      label: `${type === 'audio' ? 'Voice note' : 'Video'} · ${formatDuration(recording.durationSeconds)}`,
-      file: recording.blob,
-      mime: recording.mime,
-      durationSeconds: recording.durationSeconds,
-      recordedAt: recording.startedAt,
-    });
+    void queue(recordedFile(type, recording));
   };
 
   const saveFile = (picked: PickedFile) => {

@@ -16,6 +16,7 @@ describe('sniffContainer', () => {
     ['QuickTime without ftyp', ascii('moov', 4), 'mov'],
     ['MP3 with ID3 tag', ascii('ID3'), 'mp3'],
     ['MP3 frame', head(0xff, 0xfb), 'mp3'],
+    ['JPEG', head(0xff, 0xd8, 0xff, 0xe0), 'jpeg_pipe'],
     ['AAC (ADTS)', head(0xff, 0xf1), 'aac'],
   ])('recognises %s', (_name, bytes, expected) => {
     expect(sniffContainer(bytes)).toBe(expected);

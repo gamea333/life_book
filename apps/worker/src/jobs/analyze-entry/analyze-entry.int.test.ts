@@ -243,6 +243,17 @@ describe('analyze_entry', () => {
     expect(await insightOf(entryId)).toBeDefined();
   });
 
+  it("analyses a photo's caption like written text", async () => {
+    const user = await newUser();
+    const entryId = await textEntry(user, words(60));
+    await owner.db.update(entries).set({ type: 'image' }).where(eq(entries.id, entryId));
+    await analyse(user.userId, entryId);
+    await settled(entryId);
+    expect(calls).toHaveLength(1);
+    expect(await insightOf(entryId)).toMatchObject({ stale: false });
+    expect((await statusOf(entryId))?.status).toBe('READY');
+  });
+
   it('summarises an entry under 40 words locally, with no AI call', async () => {
     const user = await newUser();
     const entryId = await textEntry(user, 'Lazy Sunday. Watched a film and slept early.');

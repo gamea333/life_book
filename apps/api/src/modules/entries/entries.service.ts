@@ -9,6 +9,7 @@ import {
 import {
   AppError,
   countWords,
+  plainTextToTiptap,
   tiptapToPlainText,
   VersionConflictError,
   type EntryResponse,
@@ -16,6 +17,7 @@ import {
   type PutLockedEntryRequest,
   type PutEntryRequest,
   type TiptapDoc,
+  type UploadEntryType,
 } from '@lifebook/shared';
 import { and, eq, isNull } from 'drizzle-orm';
 import { ENTRY_FIELDS, type UserCipher } from '@lifebook/crypto';
@@ -128,7 +130,8 @@ async function applyChanges(
       ...(content && {
         contentHash: content.fingerprint,
         wordCount: countWords(tiptapToPlainText(content.doc)),
-        status: 'READY' as const,
+        // A photo's caption can change while the photo itself is still being processed.
+        ...(row.type === 'text' && { status: 'READY' as const }),
       }),
       version: row.version + 1,
     })
@@ -156,7 +159,7 @@ async function applyChanges(
   return toEntryResponse(updated as EntryRow, cipher);
 }
 
-/** Create-or-update a text entry (ENT-1, autosave). Must run inside withUser(userId). */
+/** Create-or-update a text entry, or edit a photo's caption (ENT-1, ENT-14, autosave). Must run inside withUser(userId). */
 export async function putTextEntry(
   tx: Transaction,
   cipher: UserCipher,
@@ -199,8 +202,8 @@ export async function putTextEntry(
 
   // The id exists: ours (update; scenario M2 if deleted) or, invisible through RLS, another user's.
   const row = await requireEntryForUpdate(tx, id);
-  if (row.type !== 'text')
-    throw new AppError('BAD_REQUEST', 'Only text entries are written with PUT');
+  if (row.type !== 'text' && row.type !== 'image')
+    throw new AppError('BAD_REQUEST', 'Only text entries and photo captions are written with PUT');
   const note = cipher.decryptNullable(NOTE, row.id, row.noteEnc, row.keyVersion);
   return applyChanges(
     tx,
@@ -284,16 +287,18 @@ export async function deleteEntry(tx: Transaction, id: string): Promise<boolean>
 export interface MediaEntryInput {
   id: string;
   diaryId: string;
-  type: 'audio' | 'video';
+  type: UploadEntryType;
   entryDate: string;
   recordedAt: string;
   tzOffsetMinutes: number;
   title?: string | null | undefined;
+  /** Photo entries: the words that go with the picture. */
+  caption?: string | undefined;
   durationSeconds?: number | undefined;
 }
 
 /**
- * Creates a voice or video entry waiting for its file (ENT-3..5), or returns the existing entry
+ * Creates a voice, video or photo entry waiting for its file (ENT-3..5, ENT-14), or returns the existing entry
  * with that client id (a retried or resumed upload). Must run inside withUser(userId).
  */
 export async function ensureMediaEntry(
@@ -303,6 +308,7 @@ export async function ensureMediaEntry(
   input: MediaEntryInput,
   now: Date,
 ): Promise<EntryRow> {
+  const caption = input.caption ? plainTextToTiptap(input.caption) : null;
   const [created] = await tx
     .insert(entries)
     .values({
@@ -315,6 +321,11 @@ export async function ensureMediaEntry(
       recordedAt: new Date(input.recordedAt),
       tzOffsetMinutes: input.tzOffsetMinutes,
       titleEnc: cipher.encryptNullable(TITLE, input.id, input.title || null),
+      ...(caption && {
+        contentEnc: cipher.encrypt(CONTENT, input.id, JSON.stringify(caption)),
+        contentHash: contentFingerprint(cipher, caption),
+        wordCount: countWords(tiptapToPlainText(caption)),
+      }),
       durationSeconds:
         input.durationSeconds === undefined ? null : Math.round(input.durationSeconds),
       keyVersion: cipher.keyVersion,
@@ -324,7 +335,7 @@ export async function ensureMediaEntry(
   if (!created) {
     const row = await requireEntryForUpdate(tx, input.id);
     if (row.type !== input.type) {
-      throw new AppError('BAD_REQUEST', `Entry ${input.id} is not a ${input.type} entry`);
+      throw new AppError('BAD_REQUEST', `Entry ${input.id} is of another type`);
     }
     return row;
   }

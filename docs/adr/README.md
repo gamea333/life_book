@@ -24,6 +24,9 @@ One file per decision: `NNNN-short-title.md`, using the template below. ADRs are
 | [0018](0018-entry-detail-and-live-status.md)         | Entry detail, retry and live status in the web app                        | Accepted |
 | [0019](0019-account-lifecycle-and-locked-diaries.md) | Account lifecycle and locked diaries                                      | Accepted |
 | [0020](0020-small-server-profile.md)                 | A small-server profile for the free live demo                             | Accepted |
+| [0021](0021-guest-demo.md)                           | A private guest account for every demo visitor                            | Accepted |
+| [0022](0022-website-on-another-domain.md)            | A website and an API on different free domains                            | Accepted |
+| [0023](0023-quick-capture-and-photos.md)             | Quick capture on the home page, photo entries and Indian time             | Accepted |
 
 ## Template
 

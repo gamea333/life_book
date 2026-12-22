@@ -1,7 +1,13 @@
 import { z } from 'zod';
 
 /** Media files a client can play or show; the raw upload is never exposed. */
-export const mediaKindSchema = z.enum(['audio_normalized', 'audio_stt', 'video_720p', 'thumbnail']);
+export const mediaKindSchema = z.enum([
+  'audio_normalized',
+  'audio_stt',
+  'video_720p',
+  'thumbnail',
+  'photo',
+]);
 export type MediaKind = z.infer<typeof mediaKindSchema>;
 
 export const mediaAssetResponseSchema = z.object({

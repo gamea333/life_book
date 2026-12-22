@@ -2,7 +2,7 @@
 ## Complete Project Specification, Architecture & Phased Build Plan
 
 > **Working name:** Lifebook (rename freely; search-replace `lifebook`).
-> **Version:** 1.25 — December 2026 (see Changelog at the end)
+> **Version:** 1.26 — December 2026 (see Changelog at the end)
 > **Goal:** A production-grade, privacy-first, AI-assisted multi-diary platform that is **web-first now**, **mobile-app (APK) ready by design**, runs on **₹0 / free tiers**, and is strong enough to showcase on a resume.
 
 ---
@@ -104,7 +104,7 @@ A personal digital autobiography: users keep **multiple independent diaries ("Li
 | **Device** | A logged-in client (browser / Android app). Has its own refresh-token family and push token. |
 | **Diary ("Life")** | Independent journal (name, icon, color, theme, `ai_enabled`, `locked`). |
 | **Day Page** | Virtual grouping: all entries of a diary on one local calendar date (`diary_id + entry_date`). Not a table; derived. Has an optional Daily Summary. |
-| **Entry** | One capture: `text`, `audio`, `video` (v2: `image`). May have an attached note. Has processing status. |
+| **Entry** | One capture: `text`, `audio`, `video`, `image` (a photo with a caption). May have an attached note. Has processing status. |
 | **Media Asset** | Stored file belonging to an entry (original, normalized audio, compressed video, thumbnail). Encrypted. |
 | **Transcript** | Text from audio/video, with segments + timestamps. Encrypted. |
 | **Insight** | AI output for an entry: summary, key events, mood score, tags, entities. Encrypted. |
@@ -149,7 +149,7 @@ User 1───1 UserKey (wrapped DEK)
 
 ### v2
 - Android app (Expo) → APK; later iOS.
-- Image entries (+ AI captioning).
+- AI captioning of photos.
 - Monthly reflections, "year in review".
 - Mood timeline & charts, gym progress metrics (structured extraction: sets/reps/weight/calories).
 - Reminders / streaks.
@@ -175,7 +175,7 @@ Format: **ID — story** → acceptance criteria.
 - **AUTH-4** — Refresh → old refresh token invalidated; reuse of an old token revokes the whole token family (theft detection).
 - **AUTH-5** — Forgot password → time-limited single-use reset link; all sessions revoked after reset.
 - **AUTH-6** — See and revoke devices ("Chrome on Windows", "Pixel 8 app").
-- **AUTH-7** — Set timezone (auto-detected on signup, editable).
+- **AUTH-7** — Each account has a timezone in the API; the web app always uses Asia/Kolkata (ADR 0023).
 - **AUTH-8** — Bot protection with Cloudflare Turnstile on signup / login / reset.
 
 ### 4.2 Diaries
@@ -198,7 +198,9 @@ Format: **ID — story** → acceptance criteria.
 - **ENT-10** — Delete entry → removes media, transcript, chunks, insight; daily summary marked stale.
 - **ENT-11** — Day page shows entries in chronological order + daily summary at top.
 - **ENT-12** — Navigate: previous/next page, jump to date (calendar), "on this day" (v2).
-- **ENT-13** — Entry `entry_date` is the user's **local date at capture time** (client-provided), not server UTC date.
+- **ENT-13** — Entry `entry_date` is the **local date at capture time** (client-provided), not server UTC date. The web app uses Indian time (IST) whatever the device is set to.
+- **ENT-14** — Photo with a caption: the browser sends an upright JPEG of at most 2048 px without location data; the caption is the entry's text (editable, analysed, searchable). The picture is never sent to AI.
+- **ENT-15** — Quick capture: the home page opens on today with the first unlocked diary chosen and offers Write, Voice note and Photo, each in one tap; date and time are filled in.
 
 ### 4.4 AI Features
 - **AI-1** — Per-entry: summary (2–4 sentences), key events (list), mood (−2..+2 + label), tags, entities (people, places, projects).
@@ -696,7 +698,7 @@ entries
   index (user_id, diary_id, entry_date), index (user_id, updated_at)
 
 media_assets
-  id, entry_id, user_id, kind (original_inbox|audio_normalized|audio_stt|video_720p|thumbnail),
+  id, entry_id, user_id, kind (original_inbox|audio_normalized|audio_stt|video_720p|thumbnail|photo),
   storage_key, mime, size_bytes, duration_seconds, width, height,
   encrypted boolean, chunk_size int, sha256 (of plaintext), key_version, deleted_at
 
@@ -845,7 +847,7 @@ CREATE POLICY entries_owner ON entries
 ### 12.4 Uploads & media
 | Method | Path | Notes |
 |---|---|---|
-| POST | /uploads | {entryId, mime, sizeBytes, sha256} → uploadId, partSize, presigned part URLs (first N) |
+| POST | /uploads | {entryId, type (audio\|video\|image), mime, sizeBytes, sha256, caption (photos)} → uploadId, partSize, presigned part URLs (first N) |
 | GET | /uploads/{id} | status + uploaded parts (for resume) |
 | POST | /uploads/{id}/parts | request more presigned part URLs |
 | POST | /uploads/{id}/complete | {parts:[{partNumber, etag}]} → 202 |
@@ -927,6 +929,7 @@ media entries:
 - STT copy: apply `silenceremove` for transcription only (reduces billed/rate-limited seconds); **Decision (v1):** no silence trimming; transcribe the normalized audio as-is so segment timestamps map 1:1 to playback. Revisit in v2 if Groq audio-seconds become the bottleneck.
 - Chunk for STT: ≤ 10 min per chunk with 2-second overlap, each < 25 MB.
 - Video: H.264 720p, CRF ~28, `-preset veryfast`, AAC 64 kbps → audio track extracted for STT; poster thumbnail (WebP) at 1s.
+- Photo: JPEG up to 10 MB and 4096 px a side, drawn again at up to 2048 px (drops metadata) → `photo`; the entry goes straight to READY and its caption follows the text path (`entry.text_changed`).
 - Encrypt outputs with chunked AES-256-GCM (Section 14.4) while uploading to `media/`. Thumbnails are JPEG (changed in v1.10).
 - Update `users.storage_used_bytes`; enforce quota.
 
@@ -1673,7 +1676,7 @@ Phase 7  v2 features ......................... ongoing
 | D6 | Very long text entry | Max 200 KB JSON → `ENTRY_TOO_LARGE` |
 | D7 | Move entry to locked diary | Not allowed server-side (needs client re-encryption) → `DIARY_LOCKED` |
 | D8 | Entry recorded at 23:58, uploaded 00:05 next day | entry_date = capture date (client-provided local date) |
-| D9 | User travels across timezones | entry_date always captured device-local; tz_offset stored |
+| D9 | User travels across timezones | Web: entry_date stays the date in India (ENT-13); tz_offset stored |
 | D10 | Archive diary | Hidden from sidebar; still searchable if user toggles "include archived" |
 
 ### 22.3 Uploads & media
@@ -1969,6 +1972,7 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context → Decision �
 
 | Version | Date | Change |
 |---|---|---|
+| 1.26 | 2026-12-22 | Quick capture on the home page, photo entries with a caption, and Indian time everywhere in the web app (ADR 0023): `image` uploads with `caption`, media kind `photo` (migration 0013), ENT-14, ENT-15; ENT-13, AUTH-7 and D9 changed. |
 | 1.25 | 2026-12-22 | First fixes from the live demo: with someone waiting (`interactive` lane), a provider that takes over 20 s (`interactiveTimeoutSeconds`) gives way to the next; the live demo answers questions with Groq first, and `ask@v3` insists on a source for every sentence and on repeating dates as written (Groq left out sources and worked out wrong dates); `TRUST_PROXY_HOPS` set for Render. |
 | 1.24 | 2026-12-22 | Website ready for the live demo (ADR 0022): landing page, sign-in requests go through the website (`/v1/auth/*` proxy) so the refresh cookie stays first-party on free domains, `WEB_PROXY_SECRET` for per-visitor limits, waiting for a sleeping server without losing the session, `SIGN_UP` switch, privacy wording for cloud search, `apps/web/netlify.toml`. |
 | 1.23 | 2026-12-22 | Guest demo (ADR 0021) replaces the shared, pre-filled demo account: `POST /auth/guest`, `POST /demo/samples`, `users.demo_expires_at` (migration 0012), `expire_demos` job, limits for guests, error codes `DEMO_LIMIT_REACHED` and `DEMO_FULL`, `password` optional in `POST /account/delete` for guests only, `GUEST_DEMO`, `GUEST_MAX_ACCOUNTS`, `TEXT_ANALYSIS_DELAY_SECONDS`; the web recorder prefers H.264 so a small server can keep the video as it is. |

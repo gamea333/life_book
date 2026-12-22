@@ -22,7 +22,12 @@ export async function insertTestEntry(
     userId,
     type = 'audio',
     aiEnabled = true,
-  }: { status?: EntryStatus; userId?: string; type?: 'audio' | 'video'; aiEnabled?: boolean } = {},
+  }: {
+    status?: EntryStatus;
+    userId?: string;
+    type?: 'audio' | 'video' | 'image';
+    aiEnabled?: boolean;
+  } = {},
 ): Promise<TestEntry> {
   let ownerId = userId;
   if (!ownerId) {

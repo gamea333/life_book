@@ -58,7 +58,7 @@ export function StartDemoForm() {
       {ended && !error && <Alert>Your demo has ended. You can start a new one below.</Alert>}
       {error && <Alert variant="destructive">{error}</Alert>}
       <ul className="grid list-disc gap-1 pl-5">
-        <li>Write an entry, record your voice or a video, or upload a file.</li>
+        <li>Write an entry, save a voice note or a photo, or record a video.</li>
         <li>Read the transcript and summary, then search your diary and ask it questions.</li>
         <li>
           Up to {GUEST_LIMITS.recordings} recordings of {GUEST_LIMITS.recordingSeconds} seconds

@@ -120,7 +120,7 @@ export type NewUpload = Omit<StoredUpload, 'userId' | 'createdAt'>;
 type EntryListener = (entry: { diaryId: string; entryDate: string }) => void;
 
 /**
- * Sends voice and video files to storage in resumable parts (docs/SPEC.md Section 9.3). Lives
+ * Sends voice, video and photo files to storage in resumable parts (docs/SPEC.md Section 9.3). Lives
  * outside React, so uploads keep going while the user moves around the app; files wait in
  * IndexedDB, so they also survive a reload. Going offline pauses an upload until the network
  * returns; other failures retry with backoff, then wait for the user.
@@ -301,6 +301,7 @@ class UploadManager {
           ...(upload.durationSeconds !== undefined && {
             durationSeconds: upload.durationSeconds,
           }),
+          ...(upload.caption && { caption: upload.caption }),
         },
         signal,
       );
