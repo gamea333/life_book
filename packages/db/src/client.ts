@@ -23,6 +23,11 @@ export function createDatabase({ url, maxConnections = 10 }: DatabaseOptions): D
     max: maxConnections,
     connectionTimeoutMillis: 2_000,
   });
+  // The pool listens for errors only on idle clients. One that loses its connection between two
+  // statements of a transaction would otherwise crash the process; its next statement fails anyway.
+  pool.on('connect', (client) => {
+    client.on('error', () => undefined);
+  });
   const db = drizzle({ client: pool, schema, casing: 'snake_case' });
   return { db, pool, close: () => pool.end() };
 }

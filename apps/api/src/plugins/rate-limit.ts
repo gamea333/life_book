@@ -10,6 +10,8 @@ export interface RateLimitRule {
 
 /** Per-route limits (docs/SPEC.md Phase 1.3). Counters live in Redis so they hold across API replicas. */
 export interface RateLimits {
+  /** Per IP, on every route without a limit of its own: stops runaway clients and scrapers. */
+  everything: RateLimitRule;
   /** Per IP + email. */
   login: RateLimitRule;
   /** Per IP. */
@@ -29,6 +31,7 @@ export interface RateLimits {
 }
 
 export const DEFAULT_RATE_LIMITS: RateLimits = {
+  everything: { max: 1_200, windowMs: 60_000 },
   login: { max: 5, windowMs: 60_000 },
   register: { max: 3, windowMs: 60 * 60_000 },
   guest: { max: 5, windowMs: 60 * 60_000 },
@@ -46,17 +49,29 @@ export const routeRateLimit = (rule: RateLimitRule, key: (request: FastifyReques
     timeWindow: rule.windowMs,
     keyGenerator: key,
     hook: 'preHandler' as const,
+    // Sign-in, email and AI limits protect accounts and budgets: without Redis, refuse.
+    skipOnError: false,
   },
 });
 
 export interface RateLimitPluginOptions {
   redis: Redis;
   nameSpace: string;
+  everything: RateLimitRule;
 }
 
-/** Registers the limiter without a global limit; routes opt in via `config.rateLimit`. */
+/** One generous limit for every route; sensitive routes set their own in `config.rateLimit`. */
 export const rateLimitPlugin = fp(
-  async (app: FastifyInstance, { redis, nameSpace }: RateLimitPluginOptions) => {
-    await app.register(rateLimit, { global: false, redis, nameSpace, skipOnError: false });
+  async (app: FastifyInstance, { redis, nameSpace, everything }: RateLimitPluginOptions) => {
+    await app.register(rateLimit, {
+      global: true,
+      max: everything.max,
+      timeWindow: everything.windowMs,
+      keyGenerator: (request) => request.clientIp,
+      redis,
+      nameSpace,
+      // Reading and writing a diary goes on while Redis is away.
+      skipOnError: true,
+    });
   },
 );

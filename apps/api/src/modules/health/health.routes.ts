@@ -15,6 +15,7 @@ export const healthRoutes: FastifyPluginAsyncZod<HealthRoutesOptions> = async (a
   app.get(
     '/healthz',
     {
+      config: { rateLimit: false },
       schema: {
         tags: ['health'],
         summary: 'Liveness probe',
@@ -27,6 +28,7 @@ export const healthRoutes: FastifyPluginAsyncZod<HealthRoutesOptions> = async (a
   app.get(
     '/readyz',
     {
+      config: { rateLimit: false },
       schema: {
         tags: ['health'],
         summary: 'Readiness probe: Postgres and Redis reachable',

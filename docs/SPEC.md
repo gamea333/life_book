@@ -2,7 +2,7 @@
 ## Complete Project Specification, Architecture & Phased Build Plan
 
 > **Working name:** Lifebook (rename freely; search-replace `lifebook`).
-> **Version:** 1.27 — December 2026 (see Changelog at the end)
+> **Version:** 1.28 — December 2026 (see Changelog at the end)
 > **Goal:** A production-grade, privacy-first, AI-assisted multi-diary platform that is **web-first now**, **mobile-app (APK) ready by design**, runs on **₹0 / free tiers**, and is strong enough to showcase on a resume.
 
 ---
@@ -1502,13 +1502,13 @@ Phase 7  v2 features ......................... ongoing
 - k6 scenarios: auth+CRUD, page loads, search, upload init; tune Postgres (indexes, `work_mem`), connection pooling.
 - Chaos scripts (kill worker/redis/postgres briefly) + verify recovery.
 - ZAP baseline scan; fix findings.
-- OpenAPI frozen as `v1.0.0`; generate `packages/api-client`.
+- OpenAPI frozen as `v1.0.0`; `packages/api-client` typed from the shared schemas (ADR 0002).
 - Runbooks: deploy, rollback, restore, rotate KEK, incident.
 **Done-when**
-- [ ] k6: 100 RPS mixed read/write for 5 min, p95 < 200 ms, 0 errors (record numbers).
-- [ ] All chaos scenarios recover with no lost or duplicated work.
-- [ ] No high/critical findings in ZAP/Trivy/CodeQL.
-- [ ] API client generated and type-checks.
+- [x] k6: 100 RPS mixed read/write for 5 min, p95 < 200 ms, 0 errors (record numbers).
+- [x] All chaos scenarios recover with no lost or duplicated work.
+- [x] No high/critical findings in ZAP/Trivy/CodeQL.
+- [x] API client type-checks against the frozen API.
 
 ---
 
@@ -1972,6 +1972,7 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context → Decision �
 
 | Version | Date | Change |
 |---|---|---|
+| 1.28 | 2026-12-22 | Backend hardening (1.16): `/v1` is frozen as OpenAPI 1.0.0 (`apps/api/openapi.json`, checked by a test); 1,200 requests a minute per address on top of the per-route limits; 60 s limits on requests and database statements; a restart after Redis loses its data replays the last 15 minutes of outbox events; security headers and CSP on the web app; the live server image moved from Debian to Alpine; load test, failure drill, CodeQL and runbooks (`docs/runbooks`). The API client stays hand-typed over the shared schemas (ADR 0002). |
 | 1.27 | 2026-12-22 | Offline sync (ADR 0024): `GET /sync` sends a snapshot, then diaries, entries and summaries changed after the cursor, with deletions; `/devices/current/push-token`; `minimumSupportedClient` in `/me` and 426 for older apps; `purge_deleted` trims the feed after 31 days (migration 0014). Web polish (2.9): installable app, error pages, arrow keys turn pages. |
 | 1.26 | 2026-12-22 | Quick capture on the home page, photo entries with a caption, and Indian time everywhere in the web app (ADR 0023): `image` uploads with `caption`, media kind `photo` (migration 0013), ENT-14, ENT-15; ENT-13, AUTH-7 and D9 changed. |
 | 1.25 | 2026-12-22 | First fixes from the live demo: with someone waiting (`interactive` lane), a provider that takes over 20 s (`interactiveTimeoutSeconds`) gives way to the next; the live demo answers questions with Groq first, and `ask@v3` insists on a source for every sentence and on repeating dates as written (Groq left out sources and worked out wrong dates); `TRUST_PROXY_HOPS` set for Render. |

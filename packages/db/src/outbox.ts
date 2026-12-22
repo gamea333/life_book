@@ -1,5 +1,6 @@
 import type { EntryStatus, PipelineStep } from '@lifebook/shared';
-import type { Transaction } from './client';
+import { and, gt, inArray, sql } from 'drizzle-orm';
+import type { Database, Transaction } from './client';
 import { outbox } from './schema';
 
 /**
@@ -76,4 +77,34 @@ export async function appendOutboxEvent(tx: Transaction, event: OutboxEvent): Pr
           : ['user', event.userId];
   const { type, ...payload } = event;
   await tx.insert(outbox).values({ aggregateType, aggregateId, eventType: type, payload });
+}
+
+/** Events whose jobs can run again harmlessly: each checks what is already done and spends no AI on it. */
+const REPLAYABLE_EVENTS: OutboxEventType[] = [
+  'entry.text_changed',
+  'entry.analyzed',
+  'summary.regenerate_requested',
+  'account.export_requested',
+  'account.deletion_requested',
+];
+
+/**
+ * After Redis lost its data, the jobs of recently relayed events may never have run. Marks those
+ * events unpublished so the relay queues them again. Counts back from the last relayed event, not
+ * from now, because a sleeping server may have been stopped for days. Returns how many.
+ */
+export async function replayRecentEvents(db: Database, windowMs: number): Promise<number> {
+  const { rowCount } = await db
+    .update(outbox)
+    .set({ publishedAt: null })
+    .where(
+      and(
+        inArray(outbox.eventType, REPLAYABLE_EVENTS),
+        gt(
+          outbox.publishedAt,
+          sql`(SELECT max(published_at) FROM outbox) - make_interval(secs => ${windowMs / 1000})`,
+        ),
+      ),
+    );
+  return rowCount ?? 0;
 }

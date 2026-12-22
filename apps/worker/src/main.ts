@@ -1,6 +1,6 @@
 import { createGateway } from '@lifebook/ai-gateway';
 import { KeyService, loadKeyringFromEnv } from '@lifebook/crypto';
-import { createDatabase, createUserKeyLoader } from '@lifebook/db';
+import { createDatabase, createUserKeyLoader, replayRecentEvents } from '@lifebook/db';
 import { JobQueues, RedisLiveEventPublisher } from '@lifebook/jobs';
 import { createLogger, startTelemetry } from '@lifebook/observability';
 import { ConfigError } from '@lifebook/shared';
@@ -25,6 +25,9 @@ import { startBullBoard } from './runtime/bull-board';
 import { OutboxRelayLoop } from './runtime/outbox-relay-loop';
 import { startQueueWorkers } from './runtime/queue-workers';
 import { upsertSchedules } from './runtime/schedules';
+
+/** Longer than any delay before a job runs, and than the jobs themselves usually take. */
+const REPLAY_WINDOW_MS = 15 * 60_000;
 
 async function main() {
   const config = loadWorkerConfig();
@@ -88,7 +91,8 @@ async function main() {
     // Before the relay and workers start, so nothing in Redis can be a job still running.
     await producerReady;
     const recovered = await reapStuckEntries(database.db, queues, { stuckAfterMs: 0 });
-    logger.info({ ...recovered }, 'unfinished entries queued again');
+    const replayed = await replayRecentEvents(database.db, REPLAY_WINDOW_MS);
+    logger.info({ ...recovered, replayed }, 'unfinished work queued again');
   }
 
   const relay = new OutboxRelayLoop(

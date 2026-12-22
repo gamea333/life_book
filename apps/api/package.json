@@ -10,7 +10,9 @@
     "typecheck": "tsc",
     "test": "vitest run",
     "seed": "tsx --env-file-if-exists=../../.env scripts/seed-dev.ts",
-    "e2e:server": "tsx --env-file-if-exists=../../.env scripts/e2e-server.ts"
+    "e2e:server": "tsx --env-file-if-exists=../../.env scripts/e2e-server.ts",
+    "drill": "tsx scripts/failure-drill.ts",
+    "load-test": "tsx scripts/load-test.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",

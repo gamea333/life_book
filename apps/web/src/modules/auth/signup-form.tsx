@@ -52,7 +52,7 @@ export function SignupForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-4" noValidate>
+    <form method="post" onSubmit={onSubmit} className="grid gap-4" noValidate>
       {error && <Alert variant="destructive">{error}</Alert>}
       <FormField label="Your name" error={errors.displayName?.message}>
         <Input autoComplete="name" {...form.register('displayName')} />

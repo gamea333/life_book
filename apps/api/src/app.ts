@@ -68,6 +68,8 @@ export async function buildApp({
     // Hop 0 is the connection itself; only that many proxies may name the client's address.
     trustProxy: (_address, hop) => hop < config.TRUST_PROXY_HOPS,
     bodyLimit: 1024 * 1024,
+    // A client must finish sending its request in this time; answers (live events) may take longer.
+    requestTimeout: 60_000,
   });
 
   app.setValidatorCompiler(validatorCompiler);
@@ -82,7 +84,11 @@ export async function buildApp({
   await app.register(clientVersionPlugin);
   await app.register(openApiPlugin, { exposeUi: config.NODE_ENV === 'development' });
   await app.register(cookie);
-  await app.register(rateLimitPlugin, { redis: services.redis, nameSpace: rateLimitNamespace });
+  await app.register(rateLimitPlugin, {
+    redis: services.redis,
+    nameSpace: rateLimitNamespace,
+    everything: rateLimits.everything,
+  });
 
   const { db } = services.database;
   const auth = new AuthService({

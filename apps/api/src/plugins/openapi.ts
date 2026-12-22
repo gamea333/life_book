@@ -14,7 +14,7 @@ export const openApiPlugin = fp(async (app: FastifyInstance, { exposeUi }: OpenA
   await app.register(swagger, {
     openapi: {
       openapi: '3.1.0',
-      info: { title: 'Lifebook API', version: '0.1.0' },
+      info: { title: 'Lifebook API', version: '1.0.0' },
       servers: [{ url: '/' }],
       components: {
         securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },

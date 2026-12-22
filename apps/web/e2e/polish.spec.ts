@@ -42,7 +42,9 @@ test('arrow keys turn pages, but not while writing', async ({ page, request }) =
   const text = page.getByRole('textbox', { name: / text$/ }).first();
   await expect(text).toBeVisible();
   await page.keyboard.press('ArrowLeft');
-  await expect(page).toHaveURL(/2026-12-01$/);
+  await page.keyboard.press('ArrowLeft');
+  await expect(page).toHaveURL(/2026-11-30$/);
+  await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await expect(page).toHaveURL(/2026-12-02$/);
   // The old page leaves once it has turned.
@@ -61,7 +63,8 @@ test('can be installed and shared, and explains a wrong address', async ({ page,
     icons: { src: string }[];
   };
   expect(manifest.start_url).toBe('/diaries');
-  await page.goto('/');
+  const landing = await page.goto('/');
+  expect(landing?.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
   const shared = await page.locator('meta[property="og:image"]').getAttribute('content');
   const pictures = [...manifest.icons.map((icon) => icon.src), new URL(shared ?? '').pathname];
   for (const src of pictures) {
@@ -75,4 +78,14 @@ test('can be installed and shared, and explains a wrong address', async ({ page,
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
   const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(axe.violations).toEqual([]);
+});
+
+test('a form sent before the page has loaded keeps the password out of the address', async ({
+  request,
+}) => {
+  // The sign-in form is drawn in the browser only, so it cannot be sent early.
+  for (const path of ['/signup', '/forgot-password']) {
+    const html = await (await request.get(path)).text();
+    expect(/<form[^>]*>/.exec(html)?.[0], path).toContain('method="post"');
+  }
 });

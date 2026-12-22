@@ -11,7 +11,8 @@
     "typecheck": "tsc",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx --env-file-if-exists=../../.env src/migrate-cli.ts"
+    "db:migrate": "tsx --env-file-if-exists=../../.env src/migrate-cli.ts",
+    "rotate-kek": "tsx src/rotate-kek-cli.ts"
   },
   "dependencies": {
     "@lifebook/crypto": "workspace:*",
