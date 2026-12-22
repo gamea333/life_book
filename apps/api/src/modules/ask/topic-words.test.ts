@@ -22,6 +22,13 @@ describe('topicWords', () => {
     expect(topicWords('बारिश कब हुई')).toEqual(['बारिश', 'कब', 'हुई']);
   });
 
+  it('drops quotes and dashes around words, however many', () => {
+    expect(topicWords("'yoga' --running-- Meera's")).toEqual(['yoga', 'running', 'meera']);
+    const started = performance.now();
+    topicWords(`x${"'".repeat(50_000)}x`);
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+
   it('returns nothing for a question with no topic', () => {
     expect(topicWords('When was I happiest this year?')).toEqual([]);
   });

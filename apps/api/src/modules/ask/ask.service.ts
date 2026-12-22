@@ -608,9 +608,6 @@ function intersect(scope: AskScopeInput, range: DateRange | null): DateRange | n
   return { from: from ?? '0001-01-01', to: to ?? '9999-12-31' };
 }
 
+/** The question without its case, spacing and closing punctuation. */
 const normalise = (question: string) =>
-  question
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .replace(/[?.!\s]+$/, '')
-    .trim();
+  /^.*[^?.!\s]/.exec(question.toLowerCase().replace(/\s+/g, ' ').trim())?.[0] ?? '';

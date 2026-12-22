@@ -24,16 +24,13 @@ export function definePrompt<I, O>(definition: PromptDefinition<I, O>): PromptDe
 
 /** Extracts the JSON object from a reply that may be wrapped in a code fence or prose. */
 export function extractJson(text: string): unknown {
-  const trimmed = text.trim();
-  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
-  const candidate = fenced?.[1] ?? trimmed;
   try {
-    return JSON.parse(candidate);
+    return JSON.parse(text);
   } catch {
-    const start = candidate.indexOf('{');
-    const end = candidate.lastIndexOf('}');
+    const start = text.indexOf('{');
+    const end = text.lastIndexOf('}');
     if (start === -1 || end <= start) throw new SyntaxError('no JSON object found');
-    return JSON.parse(candidate.slice(start, end + 1));
+    return JSON.parse(text.slice(start, end + 1));
   }
 }
 

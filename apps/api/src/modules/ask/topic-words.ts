@@ -20,7 +20,7 @@ export function topicWords(question: string): string[] {
     .toLowerCase()
     .replace(/[^\p{L}\p{M}\p{N}\s'-]/gu, ' ')
     .split(/\s+/)
-    .map((w) => w.replace(/^['-]+|['-]+$/g, '').replace(/'s$/, ''))
+    .map((w) => (/[^'-](?:.*[^'-])?/.exec(w)?.[0] ?? '').replace(/'s$/, ''))
     .filter((w) => w.length >= 2 && !NOT_TOPIC.has(w) && !/^\d{1,2}$/.test(w));
   return [...new Set(words)];
 }
