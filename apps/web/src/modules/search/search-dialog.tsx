@@ -146,7 +146,7 @@ export function SearchDialog({
               }}
               placeholder="Search entries, transcripts and summaries"
               aria-label="Search"
-              className="h-12 border-0 shadow-none focus-visible:ring-0"
+              className="h-12 border-0 shadow-none focus-visible:-outline-offset-2"
             />
           </div>
           <div

@@ -55,7 +55,7 @@ Later, on a larger server:
 - [ ] 3.2 CI/CD
 - [ ] 3.4 Backups & DR
 - [ ] 3.5 Real-AI tuning
-- [ ] Phase 4 Showcase polish (landing, demo account, README)
+- [ ] Phase 4 Showcase polish — landing page, guest demo and README (clip, diagram, measured results, security) done. Left: a 3-minute video walkthrough, recorded by the owner.
 
 ## M5 — Hardening & completeness
 
