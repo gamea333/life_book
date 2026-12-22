@@ -86,6 +86,50 @@ export async function transcodeVideo(
   await run(tools, args, output);
 }
 
+/** H.264 every browser plays, no larger than 1080p, can be stored as it is. */
+export function canKeepVideo(video: {
+  codec: string;
+  width: number;
+  height: number;
+  pixelFormat?: string;
+}) {
+  return (
+    video.codec === 'h264' &&
+    video.pixelFormat === 'yuv420p' &&
+    Math.max(video.width, video.height) <= 1920
+  );
+}
+
+/**
+ * The `light` profile for a server with a fraction of a CPU: moves suitable H.264 into a new file
+ * untouched, and encodes anything else as a small picture with the fastest settings on one thread.
+ */
+export async function convertVideoLightly(
+  tools: MediaTools,
+  input: TranscodeInput,
+  keepVideo: boolean,
+  output: string,
+): Promise<void> {
+  const picture = keepVideo
+    ? flags('-c:v copy')
+    : [
+        '-vf',
+        "fps=15,scale=w='trunc(if(gt(iw,ih),min(640,iw),min(360,iw))/2)*2':h=-2",
+        ...flags('-c:v libx264 -preset ultrafast -crf 30 -pix_fmt yuv420p -threads 1'),
+      ];
+  const args = [
+    ...GLOBAL,
+    ...flags('-threads 1'),
+    ...inputArgs(input),
+    ...STRIP_METADATA,
+    ...flags('-map 0:v:0 -map 0:a:0? -sn -dn'),
+    ...picture,
+    ...flags('-c:a aac -b:a 64k -movflags +faststart -f mp4'),
+    output,
+  ];
+  await run(tools, args, output);
+}
+
 /** A still from the processed video, at most 640 pixels wide. */
 export async function extractThumbnail(
   tools: MediaTools,

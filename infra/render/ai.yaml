@@ -1,0 +1,4 @@
+# AI Gateway settings for the free Render server (ADR 0020), merged over the defaults.
+# The local search model does not fit in 512 MB, so Gemini makes the search vectors.
+routes:
+  embed: [gemini_embed]

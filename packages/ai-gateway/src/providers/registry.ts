@@ -3,6 +3,7 @@ import type { AiEnv, GatewayConfig } from '../config';
 import type { Provider } from '../types';
 import { FakeControl, FakeEmbedder, FakeSpeechToText, FakeTextGenerator } from './fake';
 import { GeminiTextGenerator } from './gemini';
+import { GeminiEmbedder } from './gemini-embedder';
 import { GroqSpeechToText, GroqTextGenerator } from './groq';
 import type { FetchLike } from './http';
 import { OllamaTextGenerator, WhisperCppSpeechToText } from './local';
@@ -52,7 +53,7 @@ export function buildProviders(
       controls.set(id, control);
       if (spec.adapter === 'groq_stt' || spec.adapter === 'whisper_cpp') {
         providers.set(id, new FakeSpeechToText(identity, control));
-      } else if (spec.adapter === 'onnx_embed') {
+      } else if (spec.adapter === 'onnx_embed' || spec.adapter === 'gemini_embed') {
         providers.set(id, new FakeEmbedder(identity, schema.EMBEDDING_DIMENSIONS, control));
       } else {
         providers.set(id, new FakeTextGenerator(identity, control));
@@ -79,6 +80,16 @@ export function buildProviders(
       case 'gemini_llm': {
         const options = remote(env.GEMINI_API_KEY);
         if (options) providers.set(id, new GeminiTextGenerator(options));
+        break;
+      }
+      case 'gemini_embed': {
+        const options = remote(env.GEMINI_API_KEY);
+        if (options) {
+          providers.set(
+            id,
+            new GeminiEmbedder({ ...options, dimensions: schema.EMBEDDING_DIMENSIONS }),
+          );
+        }
         break;
       }
       case 'whisper_cpp': {

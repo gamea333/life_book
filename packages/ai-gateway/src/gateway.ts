@@ -239,7 +239,7 @@ export class AiGateway {
     }
   }
 
-  /** Embeds stored text (`passage`) or a search (`query`) with a local model only. */
+  /** Embeds stored text (`passage`) or a search (`query`); a cloud embedder needs consent. */
   async embed(
     texts: string[],
     ctx: CallContext,

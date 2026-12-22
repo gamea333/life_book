@@ -57,6 +57,16 @@ const row = async (entryId: string) =>
   (await owner.db.select().from(entries).where(eq(entries.id, entryId)))[0];
 
 describe('reapStuckEntries', () => {
+  it('recovers every unfinished entry at once when Redis is known to have lost its data', async () => {
+    const recent = await entryIn('PROCESSING_MEDIA', 1);
+    expect((await reapStuckEntries(app.db, queues)).requeued).toBe(0);
+    expect((await reapStuckEntries(app.db, queues, { stuckAfterMs: 0 })).requeued).toBe(1);
+    const job = await queues
+      .queue('media')
+      .getJob(jobId('process_media', recent.entryId, 'reap', 1));
+    expect(job?.data).toMatchObject({ entryId: recent.entryId });
+  });
+
   it('re-enqueues lost jobs, waits for queued ones and fails entries stuck too often', async () => {
     const lost = await entryIn('TRANSCRIBING', 45);
     const queued = await entryIn('UPLOADED', 45);

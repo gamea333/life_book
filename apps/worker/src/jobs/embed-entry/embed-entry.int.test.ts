@@ -227,7 +227,7 @@ describe('embed_entry', () => {
     }));
     const entryId = await voiceEntry(user, segments, {
       summary: 'Planning the launch.',
-      model: 'gemini-2.5-flash-lite',
+      model: 'gemini-3.5-flash-lite',
     });
     await embed(user.userId, entryId);
 

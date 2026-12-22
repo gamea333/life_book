@@ -51,9 +51,13 @@ export interface ReapResult {
 export async function reapStuckEntries(
   db: Database,
   queues: ReaperQueues,
-  { now = new Date(), batchSize = 100 }: { now?: Date; batchSize?: number } = {},
+  {
+    now = new Date(),
+    batchSize = 100,
+    stuckAfterMs = STUCK_AFTER_MS,
+  }: { now?: Date; batchSize?: number; stuckAfterMs?: number } = {},
 ): Promise<ReapResult> {
-  const before = new Date(now.getTime() - STUCK_AFTER_MS);
+  const before = new Date(now.getTime() - stuckAfterMs);
   const result: ReapResult = { users: 0, requeued: 0, failed: 0, waiting: 0 };
   const pending = new Map<EntryJobName, Set<string>>();
   const pendingFor = async (job: EntryJobName) => {

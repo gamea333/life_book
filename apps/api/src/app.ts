@@ -61,6 +61,8 @@ export async function buildApp({
   const app = Fastify({
     ...(loggerInstance && { loggerInstance }),
     genReqId: generateRequestId,
+    // Hop 0 is the connection itself; only that many proxies may name the client's address.
+    trustProxy: (_address, hop) => hop < config.TRUST_PROXY_HOPS,
     bodyLimit: 1024 * 1024,
   });
 

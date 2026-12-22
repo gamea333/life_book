@@ -95,6 +95,8 @@ export class GroqTextGenerator implements TextGenerator {
           ],
           max_tokens: request.maxOutputTokens,
           temperature: 0.2,
+          // Reasoning models spend output tokens on thinking; these tasks need little of it.
+          ...(this.model.startsWith('openai/gpt-oss') && { reasoning_effort: 'low' }),
           ...(request.json && { response_format: { type: 'json_object' } }),
         }),
       }),

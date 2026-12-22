@@ -19,6 +19,7 @@ export const PROVIDER_ADAPTERS = [
   'whisper_cpp',
   'ollama_llm',
   'onnx_embed',
+  'gemini_embed',
 ] as const;
 
 const providerSchema = z.object({
@@ -85,33 +86,33 @@ export const DEFAULT_GATEWAY_CONFIG: GatewayConfig = {
       adapter: 'groq_stt',
       model: 'whisper-large-v3-turbo',
       local: false,
-      limits: { rpm: 20, rpd: 2000, audioSecondsPerDay: 28_800 },
+      limits: { rpm: 10, rpd: 100, audioSecondsPerDay: 7_200 },
     },
     local_stt: { adapter: 'whisper_cpp', model: 'whisper.cpp', local: true, limits: {} },
     gemini_lite: {
       adapter: 'gemini_llm',
-      model: 'gemini-2.5-flash-lite',
+      model: 'gemini-3.5-flash-lite',
       local: false,
       limits: { rpm: 15, rpd: 1000, tpm: 250_000 },
     },
     gemini_flash: {
       adapter: 'gemini_llm',
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.8-flash',
       local: false,
       limits: { rpm: 10, rpd: 250, tpm: 250_000 },
     },
     groq_llm: {
       adapter: 'groq_llm',
-      model: 'llama-3.3-70b-versatile',
+      model: 'openai/gpt-oss-120b',
       local: false,
-      limits: { rpm: 30, rpd: 1000, tpm: 12_000, tpd: 100_000 },
+      limits: { rpm: 10, rpd: 100, tpm: 8_000, tpd: 200_000 },
     },
     // Small and fast, for tiny jobs such as rewriting an Ask follow-up (~300 tokens a call).
     groq_small: {
       adapter: 'groq_llm',
-      model: 'llama-3.1-8b-instant',
+      model: 'openai/gpt-oss-20b',
       local: false,
-      limits: { rpm: 30, rpd: 14_400, tpm: 6_000, tpd: 500_000 },
+      limits: { rpm: 10, rpd: 100, tpm: 8_000, tpd: 200_000 },
     },
     local_llm: { adapter: 'ollama_llm', model: 'llama3.1:8b', local: true, limits: {} },
     // Embeddings stay local (SPEC 15.2): diary text never goes to a provider for indexing.
@@ -120,6 +121,13 @@ export const DEFAULT_GATEWAY_CONFIG: GatewayConfig = {
       model: 'Xenova/multilingual-e5-small',
       local: true,
       limits: {},
+    },
+    // Off by default: only servers too small for the local model route to it (ADR 0020).
+    gemini_embed: {
+      adapter: 'gemini_embed',
+      model: 'gemini-embedding-2',
+      local: false,
+      limits: { rpm: 60, rpd: 1000 },
     },
   },
   routes: {

@@ -1,4 +1,9 @@
-import { AiUnavailableError, DeferredError, type AiGateway } from '@lifebook/ai-gateway';
+import {
+  AiConsentRequiredError,
+  AiUnavailableError,
+  DeferredError,
+  type AiGateway,
+} from '@lifebook/ai-gateway';
 import { CHUNK_FIELDS, ENTRY_FIELDS, type UserCipher } from '@lifebook/crypto';
 import { schema, type Transaction } from '@lifebook/db';
 import type { EntryType } from '@lifebook/shared';
@@ -119,7 +124,7 @@ export async function nearestChunks(
 }
 
 /**
- * Embeds a search or question with the local model. Returns null when the model is not
+ * Embeds a search or question. Returns null when the model is not
  * available right now, so callers can fall back to keywords.
  */
 export async function embedQuery(
@@ -131,7 +136,14 @@ export async function embedQuery(
     const { vectors } = await gateway.embed([text], { userId, lane: 'interactive' }, 'query');
     return vectors[0] ?? null;
   } catch (error) {
-    if (error instanceof AiUnavailableError || error instanceof DeferredError) return null;
+    if (
+      error instanceof AiUnavailableError ||
+      error instanceof DeferredError ||
+      // Only with a cloud embedder: without consent, search by keywords.
+      error instanceof AiConsentRequiredError
+    ) {
+      return null;
+    }
     throw error;
   }
 }

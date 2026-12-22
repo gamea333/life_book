@@ -41,6 +41,15 @@ Sub-phase numbers refer to `docs/SPEC.md` Section 21. Tick a box only when its "
 
 ## M4 — Live with a demo
 
+Live demo on free hosts first (ADR 0020):
+
+- [x] 4.1 Small-server profile — one container with Redis, API and worker, tested at 512 MB and 0.1 CPU; `render.yaml`; current AI models.
+- [ ] 4.2 Guest demo — "Try it free" without sign-up, consent, limits, deletion after 24 hours
+- [ ] 4.3 Landing page, "Starting your demo" screen, privacy wording for cloud search
+- [ ] 4.4 Deploy to Render, Neon and Netlify; README with the live link
+
+Later, on a larger server:
+
 - [ ] 3.1 Infrastructure
 - [ ] 3.2 CI/CD
 - [ ] 3.4 Backups & DR

@@ -6,7 +6,7 @@ export interface MediaProbe {
   /** Seconds; null when the container does not say (MediaRecorder WebM files). */
   durationSeconds: number | null;
   audio: { codec: string } | null;
-  video: { codec: string; width: number; height: number } | null;
+  video: { codec: string; width: number; height: number; pixelFormat?: string } | null;
 }
 
 export const ALLOWED_AUDIO_CODECS: ReadonlySet<string> = new Set([

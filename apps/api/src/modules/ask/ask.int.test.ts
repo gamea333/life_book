@@ -16,10 +16,11 @@ const { app, mailer, services, owner, close } = await createTestApp({
 afterAll(close);
 // Provider rate limits are real even with fake models; each test starts with a fresh minute.
 // Only those: the Redis is shared with other test files, whose users' quotas must stay intact.
-afterEach(async () => {
+async function freshMinute() {
   const limits = await services.redis.keys('ai:limit:*');
   if (limits.length > 0) await services.redis.del(...limits);
-});
+}
+afterEach(freshMinute);
 
 /** The fake model that answers Ask (first on the `ask` route). */
 const model = services.gateway.control('gemini_flash');
@@ -235,8 +236,11 @@ describe('POST /v1/ask', () => {
 
   it('stops at the daily Ask quota with the reset time', async () => {
     const me = await startupJourney();
-    for (let i = 1; i <= 20; i += 1)
+    for (let i = 1; i <= 20; i += 1) {
+      // Twenty questions at once would meet the providers' per-minute limits first.
+      if (i % 5 === 0) await freshMinute();
       await me.ask(`What happened with the project, part ${String(i)}?`);
+    }
     const res = await me.askRaw({ question: 'What happened with the project, part 21?' });
     expect(res.statusCode).toBe(429);
     expect(res.json()).toMatchObject({ code: 'AI_QUOTA_EXCEEDED' });

@@ -2,7 +2,7 @@
 ## Complete Project Specification, Architecture & Phased Build Plan
 
 > **Working name:** Lifebook (rename freely; search-replace `lifebook`).
-> **Version:** 1.21 — December 2026 (see Changelog at the end)
+> **Version:** 1.22 — December 2026 (see Changelog at the end)
 > **Goal:** A production-grade, privacy-first, AI-assisted multi-diary platform that is **web-first now**, **mobile-app (APK) ready by design**, runs on **₹0 / free tiers**, and is strong enough to showcase on a resume.
 
 ---
@@ -1165,7 +1165,8 @@ Built into the backend **in Phase 1**; mobile client in Phase 6.
 |---|---|---|---|
 | local | Docker Compose on laptop | fake (default) / real (opt-in) | SeaweedFS |
 | test (CI) | GitHub Actions + Testcontainers | fake | SeaweedFS |
-| prod | Oracle VM + Vercel + R2 | real | R2 |
+| live demo | Render + Neon + Netlify, all free without a card (ADR 0020) | real, tiny budgets | S3-compatible bucket |
+| prod (later) | Oracle VM + Vercel + R2 | real | R2 |
 | (optional) staging | same VM, separate compose project & DB | real, tiny budgets | R2 `staging-` prefix |
 
 ### 20.2 CI (`.github/workflows/ci.yml`)
@@ -1846,6 +1847,12 @@ EMBEDDING_CACHE_DIR=/var/lib/lifebook/models   # mount a volume; default ~/.cach
 DEMO_ASK_PER_IP_PER_DAY=5
 AI_CONFIG_PATH=/app/config/ai.yaml
 
+# --- Small servers (ADR 0020) ---
+VIDEO_PROCESSING=transcode|light   # light: keep H.264 as it is, encode the rest small
+RECOVER_JOBS_ON_START=false        # true when Redis loses its data on restart
+SET_APP_ROLE_LOGIN=false           # migration step gives lifebook_app its DATABASE_URL password
+TRUST_PROXY_HOPS=0                 # reverse proxies in front of the API
+
 # --- Email / Push ---
 SMTP_URL=smtps://resend:<api key>@smtp.resend.com:465   # Mailpit locally: smtp://localhost:1025
 EMAIL_FROM="Lifebook <no-reply@example.com>"
@@ -1950,6 +1957,7 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context → Decision �
 
 | Version | Date | Change |
 |---|---|---|
+| 1.22 | 2026-12-22 | Live demo on free hosts without a card (ADR 0020): one container for Redis, API and worker (`infra/render`, `render.yaml`); `gemini_embed` provider, `VIDEO_PROCESSING=light`, `RECOVER_JOBS_ON_START`, `SET_APP_ROLE_LOGIN`, `TRUST_PROXY_HOPS`; retired Groq and Gemini models replaced in the gateway defaults. |
 | 1.21 | 2026-12-21 | Timezones are stored under their current IANA names: the API maps the CLDR aliases browsers report (`Asia/Calcutta` → `Asia/Kolkata`) and refuses legacy links (`US/Eastern`) that Postgres images without tz legacy data reject; migration 0011 converts existing users, and a test checks Postgres knows every accepted name. |
 | 1.20 | 2026-12-14 | Web settings, privacy and locked diaries (phase 2.8, ADR 0019): `/settings` (profile, AI consent per account and diary, usage, devices, export, deletion) and a public `/privacy` page; locked-diary keys live only in memory, locked entries keep no local drafts. |
 | 1.19 | 2026-12-14 | Account lifecycle and locked diaries (ADR 0019): `GET/PATCH /settings` (audited AI consent); `exports` table (migration 0010) and `POST /account/export`, `GET /account/exports[/{id}[/token\|/file]]`, ZIP stored encrypted for 24h, jobs `export_account` and `expire_exports`, live event `export.ready`; `POST /account/delete` (403 on a wrong password) revokes sessions and deletes the DEK at once, `delete_account` removes rows and objects and clears audit IPs; `POST /diaries/{id}/lock` stores Argon2id params and a verifier (empty diaries only, one-way, AI off); `PUT /entries/{id}/locked` stores client-sealed `lockedContent` with status LOCKED and no pipeline; locked diaries hold text entries only for now. |

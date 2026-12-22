@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ProviderError } from '../errors';
 import { GeminiTextGenerator } from './gemini';
+import { GeminiEmbedder } from './gemini-embedder';
 import { GroqSpeechToText, GroqTextGenerator } from './groq';
 import { OllamaTextGenerator, WhisperCppSpeechToText } from './local';
 
@@ -69,6 +70,43 @@ describe('provider adapters (stubbed network)', () => {
     const [url, init] = fetchStub.mock.calls[0] ?? [];
     expect(url).not.toContain('secret');
     expect((init?.headers as Record<string, string>)['x-goog-api-key']).toBe('secret');
+  });
+
+  it('Gemini embeds in one batch, prefixes by kind and returns unit vectors', async () => {
+    const fetchStub = respond(200, { embeddings: [{ values: [3, 4] }, { values: [0, 2] }] });
+    const embedder = new GeminiEmbedder({
+      id: 'gemini_embed',
+      model: 'e',
+      apiKey: 'secret',
+      dimensions: 2,
+      fetch: fetchStub,
+    });
+    expect(embedder.local).toBe(false);
+    const { vectors } = await embedder.embed(['a', 'b'], 'query');
+    expect(vectors).toEqual([
+      [0.6, 0.8],
+      [0, 1],
+    ]);
+    const [url, init] = fetchStub.mock.calls[0] ?? [];
+    expect(url).toMatch(/models\/e:batchEmbedContents$/);
+    const body = JSON.parse(init?.body as string) as { requests: unknown[] };
+    expect(body.requests).toHaveLength(2);
+    expect(body.requests[0]).toEqual({
+      model: 'models/e',
+      content: { parts: [{ text: 'task: search result | query: a' }] },
+      outputDimensionality: 2,
+    });
+  });
+
+  it('Gemini embedding rejects vectors that would not fit the database column', async () => {
+    const embedder = new GeminiEmbedder({
+      id: 'gemini_embed',
+      model: 'e',
+      apiKey: 'k',
+      dimensions: 3,
+      fetch: respond(200, { embeddings: [{ values: [1, 0] }] }),
+    });
+    expect((await failureOf(embedder.embed(['a'], 'passage'))).kind).toBe('unavailable');
   });
 
   it('Groq STT posts multipart audio and returns the text', async () => {

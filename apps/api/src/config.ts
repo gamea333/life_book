@@ -10,6 +10,8 @@ export const apiEnvSchema = baseEnvSchema
   .extend({
     PORT: z.coerce.number().int().min(1).max(65535).default(4000),
     HOST: z.string().default('0.0.0.0'),
+    /** Reverse proxies in front of the API; needed to see the real client IP for rate limits. */
+    TRUST_PROXY_HOPS: z.coerce.number().int().nonnegative().max(5).default(0),
     APP_URL: z.url(),
     DATABASE_URL: z.url(),
     REDIS_URL: z.url(),

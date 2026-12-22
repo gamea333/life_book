@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { AiUnavailableError, type AiGateway } from '@lifebook/ai-gateway';
+import { AiConsentRequiredError, AiUnavailableError, type AiGateway } from '@lifebook/ai-gateway';
 import {
   CHUNK_FIELDS,
   ENTRY_FIELDS,
@@ -45,7 +45,7 @@ const segmentsSchema = z.array(transcriptSegmentSchema);
 
 /**
  * `embed_entry`: indexes an entry for search (Section 16.1). Its text, transcript and AI summary
- * are cut into overlapping chunks, embedded by the local model (never a cloud provider) and saved
+ * are cut into overlapping chunks, embedded and saved
  * with a full-text vector; the chunk text itself is stored encrypted. The entry's old chunks are
  * replaced in the same transaction, so a search never sees half an index. Voice and video entries
  * then become READY; text entries are already READY and stay so.
@@ -76,12 +76,13 @@ export class EmbedEntryProcessor extends EntryJobProcessor {
           'passage',
         ));
       } catch (error) {
-        if (error instanceof AiUnavailableError) {
+        // Only with a cloud embedder: without consent the entry is indexed by its words alone.
+        if (error instanceof AiConsentRequiredError) vectors = [];
+        else if (error instanceof AiUnavailableError) {
           throw new JobError('AI_UNAVAILABLE', 'The embedding model is not available', false, {
             cause: error,
           });
-        }
-        throw error;
+        } else throw error;
       }
     }
 

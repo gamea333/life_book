@@ -1,0 +1,51 @@
+# Render Blueprint: the live demo's backend on one free instance (docs/adr/0020).
+# Values marked `sync: false` are typed into Render's dashboard and never committed.
+services:
+  - type: web
+    name: lifebook-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./infra/render/Dockerfile
+    healthCheckPath: /healthz
+    # Deploy a push to main only after CI has passed.
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: LOG_LEVEL
+        value: info
+      - key: AI_MODE
+        value: real
+      - key: APP_URL
+        sync: false
+      # Neon: the owner URL runs migrations; the app URL uses the restricted lifebook_app role.
+      - key: DATABASE_OWNER_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      # Losing KEK_V1 makes every diary unreadable: keep a copy in a password manager.
+      - key: KEK_CURRENT_VERSION
+        value: '1'
+      - key: KEK_V1
+        sync: false
+      - key: JWT_PRIVATE_KEY
+        sync: false
+      # Private S3-compatible bucket.
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      # Free instances cannot reach mail servers; the demo needs no email.
+      - key: SMTP_URL
+        value: smtp://127.0.0.1:2525
+      - key: EMAIL_FROM
+        value: Lifebook <no-reply@lifebook.invalid>

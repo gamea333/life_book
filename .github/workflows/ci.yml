@@ -55,3 +55,17 @@ jobs:
         run: |
           if env -i PATH="$PATH" node apps/worker/dist/main.js 2> worker-smoke.txt; then exit 1; fi
           grep -q "Invalid environment configuration" worker-smoke.txt
+
+  # The live demo's image must build, and its bundles must reach their configuration checks.
+  render-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -f infra/render/Dockerfile -t lifebook-render .
+      - name: Smoke test the bundles
+        run: |
+          for app in api worker; do
+            if docker run --rm lifebook-render node $app/dist/main.js 2> smoke.txt; then exit 1; fi
+            grep -q "Invalid environment configuration" smoke.txt
+          done

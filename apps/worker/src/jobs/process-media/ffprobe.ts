@@ -12,6 +12,8 @@ const streamSchema = z.object({
   codec_name: z.string().optional(),
   width: z.number().optional(),
   height: z.number().optional(),
+  pix_fmt: z.string().optional(),
+  side_data_list: z.array(z.object({ rotation: z.number().optional() })).optional(),
   disposition: z.object({ attached_pic: z.number().optional() }).optional(),
 });
 
@@ -64,11 +66,19 @@ export async function probeMedia(
     (s) => s.codec_type === 'video' && s.codec_name && !s.disposition?.attached_pic,
   );
   const duration = Number.parseFloat(parsed.format?.duration ?? '');
+  // Phones store upright video sideways plus a rotation; report the size as it is shown.
+  const rotation = video?.side_data_list?.find((d) => d.rotation !== undefined)?.rotation ?? 0;
+  const sideways = Math.abs(rotation) % 180 === 90;
   return {
     durationSeconds: Number.isFinite(duration) ? duration : null,
     audio: audio?.codec_name ? { codec: audio.codec_name } : null,
     video: video?.codec_name
-      ? { codec: video.codec_name, width: video.width ?? 0, height: video.height ?? 0 }
+      ? {
+          codec: video.codec_name,
+          width: (sideways ? video.height : video.width) ?? 0,
+          height: (sideways ? video.width : video.height) ?? 0,
+          ...(video.pix_fmt && { pixelFormat: video.pix_fmt }),
+        }
       : null,
   };
 }

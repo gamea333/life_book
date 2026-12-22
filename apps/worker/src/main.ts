@@ -18,7 +18,7 @@ import { ScheduleRollupsProcessor } from './jobs/rollups/schedule-rollups';
 import { WeeklyRollupProcessor } from './jobs/rollups/weekly-rollup';
 import { ProcessMediaProcessor } from './jobs/process-media/process-media';
 import { PurgeDeletedProcessor } from './jobs/purge-deleted';
-import { ReapStuckProcessor } from './jobs/reap-stuck';
+import { ReapStuckProcessor, reapStuckEntries } from './jobs/reap-stuck';
 import { TranscribeProcessor } from './jobs/transcribe/transcribe';
 import { startBullBoard } from './runtime/bull-board';
 import { OutboxRelayLoop } from './runtime/outbox-relay-loop';
@@ -55,8 +55,11 @@ async function main() {
       logger.warn({ err }, 'redis connection error');
     });
   }
-  producerRedis.once('ready', () => {
-    logger.info('connected to redis');
+  const producerReady = new Promise<void>((resolve) => {
+    producerRedis.once('ready', () => {
+      logger.info('connected to redis');
+      resolve();
+    });
   });
 
   const store = new ObjectStore(config);
@@ -80,6 +83,13 @@ async function main() {
   );
   const deps = { db: database.db, logger };
 
+  if (config.RECOVER_JOBS_ON_START) {
+    // Before the relay and workers start, so nothing in Redis can be a job still running.
+    await producerReady;
+    const recovered = await reapStuckEntries(database.db, queues, { stuckAfterMs: 0 });
+    logger.info({ ...recovered }, 'unfinished entries queued again');
+  }
+
   const relay = new OutboxRelayLoop(
     database.db,
     queues,
@@ -96,6 +106,7 @@ async function main() {
         store,
         keys: keyService,
         tools: { ffmpeg: config.FFMPEG_PATH, ffprobe: config.FFPROBE_PATH },
+        videoProcessing: config.VIDEO_PROCESSING,
       }),
       new TranscribeProcessor(deps, {
         store,

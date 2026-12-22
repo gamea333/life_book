@@ -199,7 +199,7 @@ describe('analyze_entry', () => {
       moodScore: 1,
       moodLabel: 'content',
       promptVersion: 'analyze_entry@v1',
-      model: 'gemini-2.5-flash-lite',
+      model: 'gemini-3.5-flash-lite',
       stale: false,
     });
     const summary = user.cipher.decrypt(

@@ -23,7 +23,13 @@ import {
   type ProcessorDeps,
 } from '../../runtime/job-processor';
 import { sniffContainer, SNIFF_BYTES, type Demuxer } from './container-sniffer';
-import { extractThumbnail, transcodeAudio, transcodeVideo } from './ffmpeg';
+import {
+  canKeepVideo,
+  convertVideoLightly,
+  extractThumbnail,
+  transcodeAudio,
+  transcodeVideo,
+} from './ffmpeg';
 import { DEFAULT_TOOLS, type MediaTools } from '../../media/media-tools';
 import { withTempDir } from '../../media/temp-dir';
 import { probeMedia } from './ffprobe';
@@ -36,6 +42,8 @@ export interface MediaDeps {
   store: ObjectStore;
   keys: Pick<KeyService, 'getUserKeys'>;
   tools?: MediaTools;
+  /** VIDEO_PROCESSING; `transcode` by default. */
+  videoProcessing?: 'transcode' | 'light';
   /** Where working directories are made; each is removed when the job ends. */
   tempRoot?: string;
 }
@@ -209,7 +217,12 @@ export class ProcessMediaProcessor extends EntryJobProcessor {
     }
 
     const videoFile = join(dir, 'video.mp4');
-    await transcodeVideo(this.#tools, input, videoFile);
+    if (this.media.videoProcessing === 'light') {
+      const keep = sourceProbe.video !== null && canKeepVideo(sourceProbe.video);
+      await convertVideoLightly(this.#tools, input, keep, videoFile);
+    } else {
+      await transcodeVideo(this.#tools, input, videoFile);
+    }
     const video = await probeMedia(this.#tools, videoFile, 'mov');
     const durationSeconds = video.durationSeconds ?? 0;
     assertDuration(durationSeconds, 'video');
