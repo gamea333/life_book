@@ -9,13 +9,15 @@ const development = process.env.NODE_ENV === 'development';
  */
 const contentSecurityPolicy = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${development ? " 'unsafe-eval'" : ''}`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://challenges.cloudflare.com${development ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
   "img-src 'self' https: http://localhost:* data: blob:",
   "media-src 'self' https: http://localhost:* blob:",
   "connect-src 'self' https: http://localhost:* http://127.0.0.1:* ws://localhost:*",
   "worker-src 'self' blob:",
+  // Cloudflare's bot check on the sign-in forms.
+  'frame-src https://challenges.cloudflare.com',
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

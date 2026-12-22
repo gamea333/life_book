@@ -28,6 +28,13 @@ services:
         value: 'false'
       - key: APP_URL
         sync: false
+      # Optional, each off while empty (ADR 0025). The matching NEXT_PUBLIC values go in Netlify.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: TURNSTILE_SECRET
+        sync: false
       # Render's own proxies in front of the container, checked on the live service.
       - key: TRUST_PROXY_HOPS
         value: '3'

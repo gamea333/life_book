@@ -41,7 +41,7 @@ export const exportTokenResponseSchema = z.object({
 });
 export type ExportTokenResponse = z.infer<typeof exportTokenResponseSchema>;
 
-/** PRIV-3: deleting the account needs the password again; only guests, who have none, omit it. */
+/** PRIV-3: deleting the account needs the password again; accounts without one omit it. */
 export const deleteAccountRequestSchema = z.object({
   password: z.string().min(1).max(256).optional(),
 });

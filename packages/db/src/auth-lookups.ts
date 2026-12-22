@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { Database } from './client';
 
-/** Wrappers over the pre-authentication SECURITY DEFINER functions (migration 0002). */
+/** Wrappers over the pre-authentication SECURITY DEFINER functions (migrations 0002, 0015). */
 
 export interface LoginCandidate {
   id: string;
@@ -39,6 +39,19 @@ export async function findUserByEmail(db: Database, email: string): Promise<Logi
     emailVerifiedAt: toDate(row.email_verified_at),
     status: row.status as LoginCandidate['status'],
   };
+}
+
+/** The user this Google account signs in to, if it was used here before. */
+export async function findUserByGoogle(
+  db: Database,
+  subject: string,
+): Promise<Pick<LoginCandidate, 'id' | 'status'> | null> {
+  const { rows } = await db.execute(
+    sql`SELECT * FROM auth_find_user_by_oauth('google', ${subject})`,
+  );
+  const row = rows[0];
+  if (!row) return null;
+  return { id: row.id as string, status: row.status as LoginCandidate['status'] };
 }
 
 export async function findRefreshToken(

@@ -16,6 +16,7 @@ export async function getMe(tx: Transaction, userId: string): Promise<MeResponse
     timezone: user.timezone,
     locale: user.locale,
     emailVerified: user.emailVerifiedAt !== null,
+    hasPassword: user.passwordHash !== null,
     aiConsent: user.aiConsent,
     demoExpiresAt: user.demoExpiresAt?.toISOString() ?? null,
     minimumSupportedClient: MINIMUM_SUPPORTED_CLIENT,

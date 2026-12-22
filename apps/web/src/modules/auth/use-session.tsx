@@ -1,6 +1,6 @@
 'use client';
 
-import type { GuestRequest, LoginRequest } from '@lifebook/shared';
+import type { GoogleSignInRequest, GuestRequest, LoginRequest } from '@lifebook/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { api } from '@/lib/api';
@@ -64,16 +64,33 @@ export function useSession() {
     return user;
   }, []);
 
+  /** AUTH-2: with the code Google returned; creates the account the first time. */
+  const signInWithGoogle = useCallback(
+    async (answer: Pick<GoogleSignInRequest, 'code' | 'codeVerifier'>) => {
+      const { user } = await api.auth.google({
+        ...answer,
+        timezone: APP_TIMEZONE,
+        device: { name: deviceName(navigator.userAgent), platform: 'web' },
+      });
+      localStorage.setItem(SESSION_HINT, '1');
+      sessionStore.signedIn(user);
+    },
+    [],
+  );
+
   /** Starts a guest demo (DEMO-1): a new, empty account without email or password. */
-  const startGuest = useCallback(async ({ aiConsent }: Pick<GuestRequest, 'aiConsent'>) => {
-    const { user } = await api.auth.startGuest({
-      aiConsent,
-      timezone: APP_TIMEZONE,
-      device: { name: deviceName(navigator.userAgent), platform: 'web' },
-    });
-    localStorage.setItem(SESSION_HINT, '1');
-    sessionStore.signedIn(user);
-  }, []);
+  const startGuest = useCallback(
+    async (choice: Pick<GuestRequest, 'aiConsent' | 'turnstileToken'>) => {
+      const { user } = await api.auth.startGuest({
+        ...choice,
+        timezone: APP_TIMEZONE,
+        device: { name: deviceName(navigator.userAgent), platform: 'web' },
+      });
+      localStorage.setItem(SESSION_HINT, '1');
+      sessionStore.signedIn(user);
+    },
+    [],
+  );
 
   /** Drops everything of the signed-in user from this browser, without calling the server. */
   const forgetLocally = useCallback(() => {
@@ -102,5 +119,5 @@ export function useSession() {
     sessionStore.signedIn(await api.me.get());
   }, []);
 
-  return { session, login, startGuest, logout, forgetLocally, refreshUser };
+  return { session, login, signInWithGoogle, startGuest, logout, forgetLocally, refreshUser };
 }

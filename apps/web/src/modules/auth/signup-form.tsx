@@ -13,14 +13,19 @@ import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
 import { applyServerFieldErrors } from '@/lib/form-errors';
 import { authErrorMessage } from './error-messages';
+import { GoogleButton } from './google-button';
+import { GOOGLE_SIGN_IN_ENABLED } from './google-sign-in';
+import { OrDivider } from './or-divider';
+import { useBotCheck } from './use-bot-check';
 import { APP_TIMEZONE } from '../pages/local-dates';
 
-const schema = registerRequestSchema.omit({ timezone: true });
+const schema = registerRequestSchema.omit({ timezone: true, turnstileToken: true });
 type SignupValues = z.infer<typeof schema>;
 const FIELDS = ['displayName', 'email', 'password'] as const;
 
 export function SignupForm() {
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const botCheck = useBotCheck();
   const [error, setError] = useState<string | null>(null);
   const form = useForm<SignupValues>({ resolver: zodResolver(schema) });
   const { errors, isSubmitting } = form.formState;
@@ -31,6 +36,7 @@ export function SignupForm() {
       await api.auth.register({
         ...values,
         timezone: APP_TIMEZONE,
+        ...(await botCheck.token()),
       });
       setSentTo(values.email);
     } catch (e) {
@@ -53,6 +59,12 @@ export function SignupForm() {
 
   return (
     <form method="post" onSubmit={onSubmit} className="grid gap-4" noValidate>
+      {GOOGLE_SIGN_IN_ENABLED && (
+        <>
+          <GoogleButton />
+          <OrDivider />
+        </>
+      )}
       {error && <Alert variant="destructive">{error}</Alert>}
       <FormField label="Your name" error={errors.displayName?.message}>
         <Input autoComplete="name" {...form.register('displayName')} />
@@ -67,6 +79,7 @@ export function SignupForm() {
       >
         <Input type="password" autoComplete="new-password" {...form.register('password')} />
       </FormField>
+      {botCheck.widget}
       <Button type="submit" disabled={isSubmitting}>
         {isSubmitting ? 'Creating account…' : 'Create account'}
       </Button>

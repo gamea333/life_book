@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { AuthCard } from '@/modules/auth/auth-card';
-import { SIGN_UP_ENABLED } from '@/modules/auth/sign-up-enabled';
+import { ACCOUNTS_ENABLED } from '@/modules/auth/sign-up-enabled';
 import { GUEST_DEMO_ENABLED } from '@/modules/guest/guest-demo-enabled';
 import { StartDemoForm } from '@/modules/guest/start-demo-form';
 
@@ -17,7 +17,7 @@ export default function TryPage() {
       description="Your own empty diary for a day. No sign-up."
       redirectIfSignedIn
       footer={
-        SIGN_UP_ENABLED && (
+        ACCOUNTS_ENABLED && (
           <>
             Already have an account?{' '}
             <Link href="/login" className="text-primary underline underline-offset-4">

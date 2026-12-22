@@ -99,6 +99,7 @@ export async function buildApp({
     appUrl: config.APP_URL,
     refreshTokenTtlDays: config.REFRESH_TOKEN_TTL_DAYS,
     signUp: config.SIGN_UP,
+    google: services.google,
     guests: { enabled: config.GUEST_DEMO, maxAccounts: config.GUEST_MAX_ACCOUNTS },
     logger: app.log,
   });
@@ -113,6 +114,7 @@ export async function buildApp({
       await v1.register(authRoutes, {
         prefix: '/auth',
         auth,
+        botCheck: services.botCheck,
         rateLimits,
         cookieSecure: cookieSecure(config),
       });

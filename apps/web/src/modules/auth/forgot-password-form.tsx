@@ -10,12 +10,14 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
+import { useBotCheck } from './use-bot-check';
 import { authErrorMessage } from './error-messages';
 
 type Values = z.infer<typeof forgotPasswordRequestSchema>;
 
 export function ForgotPasswordForm() {
   const [sent, setSent] = useState(false);
+  const botCheck = useBotCheck();
   const [error, setError] = useState<string | null>(null);
   const form = useForm<Values>({ resolver: zodResolver(forgotPasswordRequestSchema) });
   const { errors, isSubmitting } = form.formState;
@@ -23,7 +25,7 @@ export function ForgotPasswordForm() {
   const onSubmit = form.handleSubmit(async ({ email }) => {
     setError(null);
     try {
-      await api.auth.forgotPassword(email);
+      await api.auth.forgotPassword({ email, ...(await botCheck.token()) });
       setSent(true);
     } catch (e) {
       setError(authErrorMessage(e));
@@ -43,6 +45,7 @@ export function ForgotPasswordForm() {
       <FormField label="Email" error={errors.email?.message}>
         <Input type="email" autoComplete="email" {...form.register('email')} />
       </FormField>
+      {botCheck.widget}
       <Button type="submit" disabled={isSubmitting}>
         Send reset link
       </Button>

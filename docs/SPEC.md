@@ -2,7 +2,7 @@
 ## Complete Project Specification, Architecture & Phased Build Plan
 
 > **Working name:** Lifebook (rename freely; search-replace `lifebook`).
-> **Version:** 1.28 — December 2026 (see Changelog at the end)
+> **Version:** 1.29 — December 2026 (see Changelog at the end)
 > **Goal:** A production-grade, privacy-first, AI-assisted multi-diary platform that is **web-first now**, **mobile-app (APK) ready by design**, runs on **₹0 / free tiers**, and is strong enough to showcase on a resume.
 
 ---
@@ -282,7 +282,7 @@ Decided in ADR 0021. Offered only where `GUEST_DEMO=true` (API) and `NEXT_PUBLIC
 | Job queue | **BullMQ** + Postgres **outbox** table | Reliable, retries, backoff, DLQ, repeatable jobs |
 | Object storage | **S3 API**: SeaweedFS locally, **Cloudflare R2** in prod | Free egress, S3-compatible |
 | Media processing | **ffmpeg** (in worker image) | Transcode, extract audio, thumbnails, silence trim |
-| Auth | Own implementation: **argon2** (passwords), **jose** (JWT), **arctic** (Google OAuth) | Full control, mobile-friendly, great learning |
+| Auth | Own implementation: **argon2** (passwords), **jose** (JWT), Google OAuth by hand (ADR 0025) | Full control, mobile-friendly, great learning |
 | Email | **Resend** free tier (or Brevo) | Verification/reset emails |
 | Bot protection | **Cloudflare Turnstile** | Free CAPTCHA alternative |
 | Crypto | Node `crypto` (AES-256-GCM, HKDF), **libsodium (sumo build, for Argon2id)** for client-side locked diaries | Standard, audited primitives |
@@ -806,7 +806,7 @@ CREATE POLICY entries_owner ON entries
 | POST | /auth/login | email, password, device{name, platform}, turnstileToken |
 | POST | /auth/guest | timezone, aiConsent, device → session like login; 404 when the demo is off, 503 `DEMO_FULL` |
 | POST | /demo/samples | guests only: adds the sample diary, idempotent |
-| POST | /auth/google | code + codeVerifier (PKCE), device |
+| POST | /auth/google | code + codeVerifier (PKCE), timezone, device → session like login; 404 when not set up, 403 `EMAIL_NOT_VERIFIED` (A7) |
 | POST | /auth/refresh | cookie (web) or body (mobile) |
 | POST | /auth/logout | revoke current device |
 | POST | /auth/forgot-password | always 202 (no user enumeration) |
@@ -1308,7 +1308,7 @@ Phase 7  v2 features ......................... ongoing
 - Refresh rotation + reuse detection → family revoke.
 - Logout, logout-all, device list & revoke.
 - Forgot/reset password (no user enumeration; sessions revoked on reset).
-- Google OAuth with PKCE (arctic), account linking rules.
+- Google OAuth with PKCE, account linking rules.
 - Turnstile verification on register/login/forgot (skippable in dev/test).
 - Rate limits: login 5/min/IP+email, register 3/hour/IP, email sends 3/hour/user.
 - Auth plugin: verifies JWT, loads user, sets `request.user`, wraps DB in `withUser`.
@@ -1660,7 +1660,7 @@ Phase 7  v2 features ......................... ongoing
 | A4 | Two tabs refresh simultaneously | Grace window (10 s) for the immediately-previous token to avoid false theft detection |
 | A5 | Stolen refresh token reused | Family revoked; all devices in family logged out; audit + optional email alert |
 | A6 | Password reset | All sessions revoked; reset token single use, 30-min expiry |
-| A7 | Google account email matches unverified local account | Do not auto-link; require login + explicit link |
+| A7 | Google account email matches unverified local account | Do not auto-link: 403 `EMAIL_NOT_VERIFIED`; links by itself once the account's email is verified |
 | A8 | User changes timezone | Future entries use new tz; past entry_date unchanged; rollups follow new tz |
 | A9 | Brute-force login | Rate limit + Turnstile + progressive delays |
 | A10 | Revoked device's SSE connection | Closed on next heartbeat auth check |
@@ -1770,6 +1770,8 @@ Phase 7  v2 features ......................... ongoing
 | 401 | `AUTH_INVALID_CREDENTIALS` | Wrong email/password |
 | 401 | `AUTH_REFRESH_REUSED` | Refresh token reuse detected |
 | 403 | `EMAIL_NOT_VERIFIED` | Feature needs verified email |
+| 403 | `BOT_CHECK_FAILED` | Turnstile token missing or refused |
+| 403 | `RECENT_SIGN_IN_REQUIRED` | Account without a password: sign in again first |
 | 403 | `FORBIDDEN` | Not allowed |
 | 403 | `DIARY_LOCKED` | Operation not possible on locked diary |
 | 403 | `AI_CONSENT_REQUIRED` | AI feature without consent |
@@ -1825,8 +1827,7 @@ COOKIE_SECURE=true
 COOKIE_DOMAIN=.example.com
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
-TURNSTILE_SECRET=
-TURNSTILE_ENABLED=true
+TURNSTILE_SECRET=                  # bot check on when set (web: NEXT_PUBLIC_TURNSTILE_SITE_KEY)
 
 # --- Encryption ---
 KEK_CURRENT_VERSION=1
@@ -1972,6 +1973,7 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context → Decision �
 
 | Version | Date | Change |
 |---|---|---|
+| 1.29 | 2026-12-22 | Sign-in with Google and the Turnstile bot check (ADR 0025), each off until its keys are set: `POST /auth/google`, `turnstileToken` on register, login, guest and forgot-password, `hasPassword` in `/me`, error codes `BOT_CHECK_FAILED` and `RECENT_SIGN_IN_REQUIRED`, migration 0015; accounts without a password are deleted after a fresh sign-in instead. No `arctic` library. |
 | 1.28 | 2026-12-22 | Backend hardening (1.16): `/v1` is frozen as OpenAPI 1.0.0 (`apps/api/openapi.json`, checked by a test); 1,200 requests a minute per address on top of the per-route limits; 60 s limits on requests and database statements; a restart after Redis loses its data replays the last 15 minutes of outbox events; security headers and CSP on the web app; the live server image moved from Debian to Alpine; load test, failure drill, CodeQL and runbooks (`docs/runbooks`). The API client stays hand-typed over the shared schemas (ADR 0002). |
 | 1.27 | 2026-12-22 | Offline sync (ADR 0024): `GET /sync` sends a snapshot, then diaries, entries and summaries changed after the cursor, with deletions; `/devices/current/push-token`; `minimumSupportedClient` in `/me` and 426 for older apps; `purge_deleted` trims the feed after 31 days (migration 0014). Web polish (2.9): installable app, error pages, arrow keys turn pages. |
 | 1.26 | 2026-12-22 | Quick capture on the home page, photo entries with a caption, and Indian time everywhere in the web app (ADR 0023): `image` uploads with `caption`, media kind `photo` (migration 0013), ENT-14, ENT-15; ENT-13, AUTH-7 and D9 changed. |

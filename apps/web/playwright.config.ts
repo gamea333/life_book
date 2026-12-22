@@ -41,6 +41,8 @@ export default defineConfig({
         NEXT_PUBLIC_API_URL: API_URL,
         NEXT_PUBLIC_DEV_UI: 'true',
         NEXT_PUBLIC_GUEST_DEMO: 'true',
+        // The e2e API answers for Google.
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: 'e2e-client',
       },
       reuseExistingServer: !process.env.CI,
       timeout: 240_000,

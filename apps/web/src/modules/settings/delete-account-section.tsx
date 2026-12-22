@@ -13,16 +13,18 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
 import { useSession } from '../auth/use-session';
 
-/** PRIV-3: deletes the account after asking for the password again. */
+/** PRIV-3: deletes the account after asking for the password again, where there is one. */
 export function DeleteAccountSection() {
   const router = useRouter();
-  const { forgetLocally } = useSession();
+  const { session, forgetLocally } = useSession();
+  const hasPassword = session.status !== 'authenticated' || session.user.hasPassword;
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -32,7 +34,7 @@ export function DeleteAccountSection() {
     setBusy(true);
     setError(undefined);
     try {
-      await api.account.remove({ password });
+      await api.account.remove(hasPassword ? { password } : {});
       forgetLocally();
       toast.success('Your account was deleted');
       router.replace('/login');
@@ -40,7 +42,9 @@ export function DeleteAccountSection() {
       setError(
         isApiError(err, 'FORBIDDEN')
           ? 'That password isn’t right.'
-          : 'Couldn’t delete the account. Try again.',
+          : isApiError(err, 'RECENT_SIGN_IN_REQUIRED')
+            ? 'To make sure it’s you, sign out, sign in with Google again, and delete the account within 10 minutes.'
+            : 'Couldn’t delete the account. Try again.',
       );
       setBusy(false);
     }
@@ -63,21 +67,29 @@ export function DeleteAccountSection() {
           <form onSubmit={(e) => void submit(e)} className="grid gap-4">
             <AlertDialogTitle>Delete your account for good?</AlertDialogTitle>
             <AlertDialogDescription>
-              This cannot be undone. Enter your password to confirm.
+              This cannot be undone.{hasPassword && ' Enter your password to confirm.'}
             </AlertDialogDescription>
-            <FormField label="Password" error={error}>
-              <Input
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                }}
-              />
-            </FormField>
+            {hasPassword ? (
+              <FormField label="Password" error={error}>
+                <Input
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                  }}
+                />
+              </FormField>
+            ) : (
+              error && <Alert variant="destructive">{error}</Alert>
+            )}
             <AlertDialogFooter>
               <AlertDialogCancel type="button">Keep my account</AlertDialogCancel>
-              <Button type="submit" variant="destructive" disabled={busy || !password}>
+              <Button
+                type="submit"
+                variant="destructive"
+                disabled={busy || (hasPassword && !password)}
+              >
                 {busy ? 'Deleting…' : 'Delete everything'}
               </Button>
             </AlertDialogFooter>

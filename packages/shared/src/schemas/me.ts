@@ -8,6 +8,8 @@ export const meResponseSchema = z.object({
   timezone: z.string(),
   locale: z.string(),
   emailVerified: z.boolean(),
+  /** False for guests and for people who only ever signed in with Google. */
+  hasPassword: z.boolean(),
   aiConsent: z.boolean(),
   /** When a guest's demo ends and everything in it is deleted; null for normal accounts. */
   demoExpiresAt: z.iso.datetime().nullable(),

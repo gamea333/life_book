@@ -16,6 +16,8 @@ export interface RateLimits {
   login: RateLimitRule;
   /** Per IP. */
   register: RateLimitRule;
+  /** Per IP: sign-ins with Google. */
+  google: RateLimitRule;
   /** Per IP: guest demos started. */
   guest: RateLimitRule;
   /** Per email (forgot password) or per user (resend verification): caps emails sent. */
@@ -34,6 +36,7 @@ export const DEFAULT_RATE_LIMITS: RateLimits = {
   everything: { max: 1_200, windowMs: 60_000 },
   login: { max: 5, windowMs: 60_000 },
   register: { max: 3, windowMs: 60 * 60_000 },
+  google: { max: 10, windowMs: 60_000 },
   guest: { max: 5, windowMs: 60 * 60_000 },
   emailSend: { max: 3, windowMs: 60 * 60_000 },
   refresh: { max: 30, windowMs: 60_000 },

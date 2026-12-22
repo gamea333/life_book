@@ -168,7 +168,8 @@ export const accountRoutes: FastifyPluginAsyncZod<AccountRoutesOptions> = async 
         tags: ['account'],
         summary: 'Delete the account and everything in it',
         description:
-          'Needs the password again (guests, who have none, leave it out). Every device is signed out and the account key is ' +
+          'Needs the password again. Guests leave it out; so do people who only sign in with Google, ' +
+          'who must have signed in within 10 minutes (403 `RECENT_SIGN_IN_REQUIRED`). Every device is signed out and the account key is ' +
           'destroyed at once, so nothing stored can be decrypted any more; rows and files ' +
           'are then removed in the background. A wrong password answers 403.',
         ...bearer,
@@ -178,8 +179,8 @@ export const accountRoutes: FastifyPluginAsyncZod<AccountRoutesOptions> = async 
       preHandler: app.authenticate,
     },
     async (request, reply) => {
-      const { userId } = authOf(request);
-      await deleteAccount(db, userId, request.body.password, requestMeta(request));
+      const { userId, deviceId } = authOf(request);
+      await deleteAccount(db, { userId, deviceId }, request.body.password, requestMeta(request));
       keyService.evict(userId);
       void reply.clearCookie(REFRESH_COOKIE, { path: '/v1/auth' });
       return reply.status(202).send({ status: 'deleting' });

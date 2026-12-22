@@ -37,6 +37,7 @@ describe('/v1/me', () => {
       url: '/v1/me',
       headers: bearer(session.accessToken),
     });
-    expect(me.body).not.toMatch(/argon2|password/i);
+    expect(me.body).not.toMatch(/argon2|passwordHash/i);
+    expect(me.json()).toMatchObject({ hasPassword: true });
   });
 });

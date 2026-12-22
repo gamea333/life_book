@@ -1,6 +1,7 @@
 import {
   acceptedResponseSchema,
   forgotPasswordRequestSchema,
+  googleSignInRequestSchema,
   guestRequestSchema,
   loginRequestSchema,
   loginResponseSchema,
@@ -20,10 +21,12 @@ import { requestMeta } from '../../lib/request-meta';
 import { authOf } from '../../plugins/authenticate';
 import { routeRateLimit, type RateLimits } from '../../plugins/rate-limit';
 import type { AuthService, IssuedSession } from './auth.service';
+import type { BotCheck } from './bot-check';
 import { REFRESH_COOKIE, refreshCookieOptions } from './refresh-cookie';
 
 export interface AuthRoutesOptions {
   auth: AuthService;
+  botCheck: BotCheck | null;
   rateLimits: RateLimits;
   cookieSecure: boolean;
 }
@@ -39,9 +42,15 @@ const emailKey = (request: FastifyRequest) => {
 
 export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (
   app,
-  { auth, rateLimits, cookieSecure },
+  { auth, botCheck, rateLimits, cookieSecure },
 ) => {
   const isWeb = (request: FastifyRequest) => clientInfo(request).platform === 'web';
+
+  /** AUTH-8: refuses scripts on the forms anyone can send, where the check is switched on. */
+  const refuseBots = async (request: FastifyRequest, token: string | undefined) => {
+    if (botCheck && !(await botCheck(token, request.clientIp)))
+      throw new AppError('BOT_CHECK_FAILED');
+  };
 
   /** Web: refresh token goes into an httpOnly cookie only. Mobile: returned in the body. */
   const sendSession = (
@@ -81,6 +90,7 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (
       config: limit(rateLimits.register, (request) => request.clientIp),
     },
     async (request, reply) => {
+      await refuseBots(request, request.body.turnstileToken);
       await auth.register(request.body, requestMeta(request));
       return reply.status(202).send({ status: 'accepted' });
     },
@@ -132,7 +142,30 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (
       config: limit(rateLimits.login, (request) => `${request.clientIp}|${emailKey(request)}`),
     },
     async (request, reply) => {
+      await refuseBots(request, request.body.turnstileToken);
       const session = await auth.login(request.body, requestMeta(request));
+      return { ...sendSession(request, reply, session), user: session.user };
+    },
+  );
+
+  app.post(
+    '/google',
+    {
+      schema: {
+        tags: ['auth'],
+        summary: 'Sign in with Google',
+        description:
+          'Send the code from Google’s sign-in page (authorization code flow with PKCE, returning ' +
+          'to `/auth/google` on the website). Creates an account the first time, or links the ' +
+          'account with the same verified email. 403 `EMAIL_NOT_VERIFIED` when that account has ' +
+          'not verified its email; 404 where Google sign-in is not set up.',
+        body: googleSignInRequestSchema,
+        response: { 200: loginResponseSchema },
+      },
+      config: limit(rateLimits.google, (request) => request.clientIp),
+    },
+    async (request, reply) => {
+      const session = await auth.signInWithGoogle(request.body, requestMeta(request));
       return { ...sendSession(request, reply, session), user: session.user };
     },
   );
@@ -152,6 +185,7 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (
       config: limit(rateLimits.guest, (request) => request.clientIp),
     },
     async (request, reply) => {
+      await refuseBots(request, request.body.turnstileToken);
       const session = await auth.startGuest(request.body, requestMeta(request));
       return { ...sendSession(request, reply, session), user: session.user };
     },
@@ -217,6 +251,7 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (
       config: limit(rateLimits.emailSend, emailKey),
     },
     async (request, reply) => {
+      await refuseBots(request, request.body.turnstileToken);
       await auth.forgotPassword(request.body.email, requestMeta(request));
       return reply.status(202).send({ status: 'accepted' });
     },

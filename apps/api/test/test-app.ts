@@ -8,7 +8,7 @@ import { inject } from 'vitest';
 import { buildApp } from '../src/app';
 import type { ReadinessCheck } from '../src/modules/health/readiness';
 import { DEFAULT_RATE_LIMITS, type RateLimits } from '../src/plugins/rate-limit';
-import { createServices, type AppServices } from '../src/services';
+import { createServices, type AppServices, type CreateServicesOptions } from '../src/services';
 import { testConfig } from './config';
 import { MemoryMailer } from './memory-mailer';
 
@@ -37,6 +37,8 @@ export interface TestAppOptions {
   rateLimits?: Partial<RateLimits>;
   readinessChecks?: ReadinessCheck[];
   config?: Record<string, string>;
+  /** Stand-ins for Google and Cloudflare. */
+  signIn?: Pick<CreateServicesOptions, 'google' | 'botCheck'>;
   /** Use the test S3 server with a fresh bucket of this name (3–63 lowercase characters). */
   storageBucket?: string;
 }
@@ -52,7 +54,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   });
   const mailer = new MemoryMailer();
   const keyring = new Keyring(new Map([[1, generateKey()]]), 1);
-  const services = createServices(config, { keyring, mailer });
+  const services = createServices(config, { keyring, mailer, ...options.signIn });
   const owner = createDatabase({
     url: options.database?.ownerUrl ?? config.DATABASE_URL,
     maxConnections: 2,

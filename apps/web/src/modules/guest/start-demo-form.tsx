@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { authErrorMessage } from '../auth/error-messages';
+import { useBotCheck } from '../auth/use-bot-check';
 import { useSession } from '../auth/use-session';
 import { waitForServer } from '../wake/wait-for-server';
 import { WakingNotice } from '../wake/waking-notice';
@@ -24,6 +25,8 @@ function startErrorMessage(error: unknown): string {
 export function StartDemoForm() {
   const { session, startGuest } = useSession();
   const ended = useSearchParams().has('ended');
+  const botCheck = useBotCheck();
+  const [proving, setProving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,8 +36,12 @@ export function StartDemoForm() {
   }, []);
 
   const start = async (aiConsent: boolean) => {
-    setBusy(true);
     setError(null);
+    // While the form, and so the check's widget, is still on the page.
+    setProving(true);
+    const human = await botCheck.token();
+    setProving(false);
+    setBusy(true);
     try {
       if (!(await waitForServer())) {
         setError('The demo server isn’t answering. Please try again in a few minutes.');
@@ -42,7 +49,7 @@ export function StartDemoForm() {
         return;
       }
       // The page redirects to the diaries as soon as the session exists.
-      await startGuest({ aiConsent });
+      await startGuest({ aiConsent, ...human });
     } catch (e) {
       setError(startErrorMessage(e));
       setBusy(false);
@@ -51,7 +58,7 @@ export function StartDemoForm() {
 
   if (busy) return <WakingNotice title="Starting your demo" />;
   // A visitor who comes back may still have a demo; the page then goes on to it.
-  const checking = session.status === 'loading';
+  const checking = session.status === 'loading' || proving;
 
   return (
     <div className="grid gap-4 text-sm">
@@ -77,6 +84,7 @@ export function StartDemoForm() {
           How your data is protected
         </Link>
       </p>
+      {botCheck.widget}
       <Button disabled={checking} onClick={() => void start(true)}>
         Agree and start with AI
       </Button>

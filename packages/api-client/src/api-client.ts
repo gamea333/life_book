@@ -32,6 +32,8 @@ import type {
   DiaryListResponse,
   DiaryResponse,
   EntryResponse,
+  ForgotPasswordRequest,
+  GoogleSignInRequest,
   GuestRequest,
   LoginRequest,
   LoginResponse,
@@ -71,6 +73,15 @@ export function createApiClient(options: TransportOptions) {
         await http.setTokens(session);
         return session;
       },
+      /** AUTH-2: signs in with the code from Google's sign-in page. */
+      google: async (body: GoogleSignInRequest) => {
+        const session = await http.request<LoginResponse>('POST', '/v1/auth/google', {
+          body,
+          auth: false,
+        });
+        await http.setTokens(session);
+        return session;
+      },
       /** DEMO-1: signs in to a new, empty, temporary account. */
       startGuest: async (body: GuestRequest) => {
         const session = await http.request<LoginResponse>('POST', '/v1/auth/guest', {
@@ -89,9 +100,9 @@ export function createApiClient(options: TransportOptions) {
           http.clearTokens();
         }
       },
-      forgotPassword: (email: string) =>
+      forgotPassword: (body: ForgotPasswordRequest) =>
         http.request<{ status: 'accepted' }>('POST', '/v1/auth/forgot-password', {
-          body: { email },
+          body,
           auth: false,
         }),
       resetPassword: (token: string, newPassword: string) =>

@@ -12,7 +12,7 @@ import { HeaderTools } from '@/modules/shell/header-tools';
 import { UploadTray } from '@/modules/uploads/upload-tray';
 import { useUploadSync } from '@/modules/uploads/use-uploads';
 import { WakingNotice } from '@/modules/wake/waking-notice';
-import { SIGN_UP_ENABLED } from './sign-up-enabled';
+import { ACCOUNTS_ENABLED } from './sign-up-enabled';
 import { UserMenu } from './user-menu';
 import { useSession } from './use-session';
 import { VerifyEmailBanner } from './verify-email-banner';
@@ -62,7 +62,7 @@ export function SignedInShell({ children }: { children: ReactNode }) {
         // Ended by the guest or by time: nothing of the demo may stay in this browser.
         forgetLocally();
         router.replace('/try?ended=1');
-      } else if (GUEST_DEMO_ENABLED && !SIGN_UP_ENABLED) {
+      } else if (GUEST_DEMO_ENABLED && !ACCOUNTS_ENABLED) {
         // Visitors cannot have an account here, so signing in would be a dead end.
         router.replace('/try');
       } else {

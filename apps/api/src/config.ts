@@ -17,6 +17,11 @@ export const apiEnvSchema = baseEnvSchema
     WEB_PROXY_SECRET: z.string().min(32).optional(),
     /** Whether new accounts can be created; the live demo cannot send verification emails. */
     SIGN_UP: booleanFromEnv.default(true),
+    /** Sign-in with Google (AUTH-2): on when both are set. */
+    GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+    GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+    /** Cloudflare Turnstile bot check on the sign-in forms (AUTH-8): on when set. */
+    TURNSTILE_SECRET: z.string().min(1).optional(),
     DATABASE_URL: z.url(),
     REDIS_URL: z.url(),
     /** Ed25519 private key: a PEM file path (production) or base64-encoded PEM (local development). */
@@ -44,6 +49,10 @@ export const apiEnvSchema = baseEnvSchema
     GUEST_MAX_ACCOUNTS: z.coerce.number().int().positive().default(60),
     /** Ask questions guests may send to the model per IP per day (DEMO-2). */
     DEMO_ASK_PER_IP_PER_DAY: z.coerce.number().int().nonnegative().default(5),
+  })
+  .refine((env) => Boolean(env.GOOGLE_CLIENT_ID) === Boolean(env.GOOGLE_CLIENT_SECRET), {
+    error: 'Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither',
+    path: ['GOOGLE_CLIENT_SECRET'],
   })
   .refine((env) => env.JWT_PRIVATE_KEY_PATH ?? env.JWT_PRIVATE_KEY, {
     error: 'Set JWT_PRIVATE_KEY_PATH (production) or JWT_PRIVATE_KEY (development)',

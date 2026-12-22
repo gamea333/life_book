@@ -4,6 +4,7 @@ import {
   findEmailToken,
   findRefreshToken,
   findUserByEmail,
+  findUserByGoogle,
   schema,
   withUser,
   type Database,
@@ -14,6 +15,7 @@ import {
   GUEST_LIMITS,
   putDiaryRequestSchema,
   type DeviceInput,
+  type GoogleSignInRequest,
   type GuestRequest,
   type LoginRequest,
   type MeResponse,
@@ -27,10 +29,11 @@ import { putDiary } from '../diaries/diaries.service';
 import { getMe } from '../me/me.service';
 import type { AccessTokens, SignedAccessToken } from './access-tokens';
 import { passwordResetEmail, registrationAttemptEmail, verificationEmail } from './emails';
+import type { GoogleIdentity, GoogleSignIn } from './google-sign-in';
 import { generateOpaqueToken, hashOpaqueToken } from './opaque-tokens';
 import { assertPasswordAllowed, hashPassword, verifyPassword } from './passwords';
 
-const { auditLog, devices, emailTokens, refreshTokens, userKeys, users } = schema;
+const { auditLog, devices, emailTokens, oauthAccounts, refreshTokens, userKeys, users } = schema;
 
 const VERIFY_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 const RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
@@ -56,9 +59,11 @@ export interface AuthServiceDeps {
   accessTokens: AccessTokens;
   appUrl: string;
   refreshTokenTtlDays: number;
-  /** Guest accounts for the live demo (DEMO-1). */
-  /** Whether new accounts can be created here. */
+  /** Whether new accounts can be created with an email address and password. */
   signUp: boolean;
+  /** Null where sign-in with Google is not set up. */
+  google: GoogleSignIn | null;
+  /** Guest accounts for the live demo (DEMO-1). */
   guests: { enabled: boolean; maxAccounts: number };
   logger: FastifyBaseLogger;
 }
@@ -163,20 +168,34 @@ export class AuthService {
       throw new AppError('AUTH_INVALID_CREDENTIALS');
     }
 
-    const userId = candidate.id;
-    const result = await withUser(this.deps.db, userId, async (tx) => {
-      const deviceId = await this.#createDevice(tx, userId, input.device, meta);
-      const refresh = await this.#insertRefreshToken(
-        tx,
-        { userId, deviceId, familyId: uuidv7(), parentId: null },
-        meta,
-      );
-      await this.#audit(tx, userId, 'login', meta, { targetType: 'device', targetId: deviceId });
-      return { deviceId, refresh, user: await getMe(tx, userId) };
-    });
+    return this.#startSession(candidate.id, input.device, 'login', meta);
+  }
 
-    const access = await this.deps.accessTokens.sign({ userId, deviceId: result.deviceId });
-    return { access, ...result.refresh, user: result.user };
+  /**
+   * AUTH-2: signs in with a Google account, creating a Lifebook account the first time. Works where
+   * SIGN_UP is off, because Google has already checked the email address.
+   */
+  async signInWithGoogle(
+    input: GoogleSignInRequest,
+    meta: RequestMeta,
+  ): Promise<IssuedSession & { user: MeResponse }> {
+    const { google } = this.deps;
+    if (!google) throw new AppError('NOT_FOUND', 'Sign-in with Google is not available here');
+    const identity = await google.identify(input);
+    if (!identity.emailVerified) throw new AppError('EMAIL_NOT_VERIFIED');
+
+    let userId: string;
+    try {
+      userId = await this.#userForGoogle(identity, input.timezone, meta);
+    } catch (error) {
+      // Two first sign-ins at once: the other one made the account, so now it is found.
+      const lostRace =
+        isUniqueViolation(error, 'users_email_unique') ||
+        isUniqueViolation(error, 'oauth_accounts_provider_user_unique');
+      if (!lostRace) throw error;
+      userId = await this.#userForGoogle(identity, input.timezone, meta);
+    }
+    return this.#startSession(userId, input.device, 'login_google', meta);
   }
 
   /**
@@ -387,6 +406,73 @@ export class AuthService {
   /** Waits for queued emails (graceful shutdown and tests). */
   async drainEmails(): Promise<void> {
     await Promise.all([...this.#pendingEmails]);
+  }
+
+  async #userForGoogle(
+    identity: GoogleIdentity,
+    timezone: string,
+    meta: RequestMeta,
+  ): Promise<string> {
+    const { db, keyService } = this.deps;
+    const known = await findUserByGoogle(db, identity.subject);
+    if (known) {
+      if (known.status !== 'active') throw new AppError('AUTH_INVALID_CREDENTIALS');
+      return known.id;
+    }
+
+    const email = normalizeEmail(identity.email);
+    const link = { provider: 'google', providerUserId: identity.subject } as const;
+    const existing = await findUserByEmail(db, email);
+    if (existing) {
+      if (existing.status !== 'active') throw new AppError('AUTH_INVALID_CREDENTIALS');
+      // Someone else may have registered this address and be waiting for its owner (scenario A7).
+      if (!existing.emailVerifiedAt) throw new AppError('EMAIL_NOT_VERIFIED');
+      await withUser(db, existing.id, async (tx) => {
+        await tx.insert(oauthAccounts).values({ userId: existing.id, ...link });
+        await this.#audit(tx, existing.id, 'google_linked', meta);
+      });
+      return existing.id;
+    }
+
+    const userId = uuidv7();
+    try {
+      await withUser(db, userId, async (tx) => {
+        await tx.insert(users).values({
+          id: userId,
+          email,
+          emailVerifiedAt: new Date(),
+          displayName: identity.name?.trim().slice(0, 80) || (email.split('@')[0] ?? email),
+          timezone,
+        });
+        await tx.insert(userKeys).values({ userId, ...keyService.createUserKey(userId).stored });
+        await tx.insert(oauthAccounts).values({ userId, ...link });
+        await this.#audit(tx, userId, 'register_google', meta);
+      });
+    } catch (error) {
+      keyService.evict(userId);
+      throw error;
+    }
+    return userId;
+  }
+
+  async #startSession(
+    userId: string,
+    device: DeviceInput,
+    action: string,
+    meta: RequestMeta,
+  ): Promise<IssuedSession & { user: MeResponse }> {
+    const result = await withUser(this.deps.db, userId, async (tx) => {
+      const deviceId = await this.#createDevice(tx, userId, device, meta);
+      const refresh = await this.#insertRefreshToken(
+        tx,
+        { userId, deviceId, familyId: uuidv7(), parentId: null },
+        meta,
+      );
+      await this.#audit(tx, userId, action, meta, { targetType: 'device', targetId: deviceId });
+      return { deviceId, refresh, user: await getMe(tx, userId) };
+    });
+    const access = await this.deps.accessTokens.sign({ userId, deviceId: result.deviceId });
+    return { access, ...result.refresh, user: result.user };
   }
 
   async #createDevice(

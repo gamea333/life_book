@@ -165,6 +165,10 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64
+                  },
+                  "turnstileToken": {
+                    "type": "string",
+                    "maxLength": 2048
                   }
                 },
                 "required": [
@@ -318,6 +322,10 @@
                       "name",
                       "platform"
                     ]
+                  },
+                  "turnstileToken": {
+                    "type": "string",
+                    "maxLength": 2048
                   }
                 },
                 "required": [
@@ -373,6 +381,9 @@
                         "emailVerified": {
                           "type": "boolean"
                         },
+                        "hasPassword": {
+                          "type": "boolean"
+                        },
                         "aiConsent": {
                           "type": "boolean"
                         },
@@ -417,6 +428,181 @@
                         "timezone",
                         "locale",
                         "emailVerified",
+                        "hasPassword",
+                        "aiConsent",
+                        "demoExpiresAt",
+                        "minimumSupportedClient",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "accessToken",
+                    "accessTokenExpiresAt",
+                    "user"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/google": {
+      "post": {
+        "summary": "Sign in with Google",
+        "tags": [
+          "auth"
+        ],
+        "description": "Send the code from Google’s sign-in page (authorization code flow with PKCE, returning to `/auth/google` on the website). Creates an account the first time, or links the account with the same verified email. 403 `EMAIL_NOT_VERIFIED` when that account has not verified its email; 404 where Google sign-in is not set up.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "codeVerifier": {
+                    "type": "string",
+                    "pattern": "^[\\w.~-]{43,128}$"
+                  },
+                  "timezone": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "device": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "platform": {
+                        "type": "string",
+                        "enum": [
+                          "web",
+                          "android",
+                          "ios"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "platform"
+                    ]
+                  }
+                },
+                "required": [
+                  "code",
+                  "codeVerifier",
+                  "timezone",
+                  "device"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accessToken": {
+                      "type": "string"
+                    },
+                    "accessTokenExpiresAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "refreshToken": {
+                      "type": "string"
+                    },
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "email": {
+                          "type": "string",
+                          "format": "email",
+                          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                        },
+                        "displayName": {
+                          "type": "string"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        },
+                        "locale": {
+                          "type": "string"
+                        },
+                        "emailVerified": {
+                          "type": "boolean"
+                        },
+                        "hasPassword": {
+                          "type": "boolean"
+                        },
+                        "aiConsent": {
+                          "type": "boolean"
+                        },
+                        "demoExpiresAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "minimumSupportedClient": {
+                          "type": "object",
+                          "properties": {
+                            "android": {
+                              "type": "string"
+                            },
+                            "ios": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "android",
+                            "ios"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "email",
+                        "displayName",
+                        "timezone",
+                        "locale",
+                        "emailVerified",
+                        "hasPassword",
                         "aiConsent",
                         "demoExpiresAt",
                         "minimumSupportedClient",
@@ -481,6 +667,10 @@
                       "name",
                       "platform"
                     ]
+                  },
+                  "turnstileToken": {
+                    "type": "string",
+                    "maxLength": 2048
                   }
                 },
                 "required": [
@@ -536,6 +726,9 @@
                         "emailVerified": {
                           "type": "boolean"
                         },
+                        "hasPassword": {
+                          "type": "boolean"
+                        },
                         "aiConsent": {
                           "type": "boolean"
                         },
@@ -580,6 +773,7 @@
                         "timezone",
                         "locale",
                         "emailVerified",
+                        "hasPassword",
                         "aiConsent",
                         "demoExpiresAt",
                         "minimumSupportedClient",
@@ -701,6 +895,10 @@
                     "maxLength": 254,
                     "format": "email",
                     "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  },
+                  "turnstileToken": {
+                    "type": "string",
+                    "maxLength": 2048
                   }
                 },
                 "required": [
@@ -816,6 +1014,9 @@
                     "emailVerified": {
                       "type": "boolean"
                     },
+                    "hasPassword": {
+                      "type": "boolean"
+                    },
                     "aiConsent": {
                       "type": "boolean"
                     },
@@ -860,6 +1061,7 @@
                     "timezone",
                     "locale",
                     "emailVerified",
+                    "hasPassword",
                     "aiConsent",
                     "demoExpiresAt",
                     "minimumSupportedClient",
@@ -939,6 +1141,9 @@
                     "emailVerified": {
                       "type": "boolean"
                     },
+                    "hasPassword": {
+                      "type": "boolean"
+                    },
                     "aiConsent": {
                       "type": "boolean"
                     },
@@ -983,6 +1188,7 @@
                     "timezone",
                     "locale",
                     "emailVerified",
+                    "hasPassword",
                     "aiConsent",
                     "demoExpiresAt",
                     "minimumSupportedClient",
@@ -1497,7 +1703,7 @@
         "tags": [
           "account"
         ],
-        "description": "Needs the password again (guests, who have none, leave it out). Every device is signed out and the account key is destroyed at once, so nothing stored can be decrypted any more; rows and files are then removed in the background. A wrong password answers 403.",
+        "description": "Needs the password again. Guests leave it out; so do people who only sign in with Google, who must have signed in within 10 minutes (403 `RECENT_SIGN_IN_REQUIRED`). Every device is signed out and the account key is destroyed at once, so nothing stored can be decrypted any more; rows and files are then removed in the background. A wrong password answers 403.",
         "requestBody": {
           "required": true,
           "content": {
