@@ -1,0 +1,21 @@
+# The live demo's free server sleeps when unused, and expired demos are deleted only while it runs.
+# Waking it once a day keeps that promise (docs/adr/0021). It then stays up for about 15 minutes.
+name: Wake the live demo
+
+on:
+  schedule:
+    - cron: '20 3 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Wait until the API and its datastores answer
+        run: >-
+          curl --fail --silent --show-error --max-time 60
+          --retry 8 --retry-delay 10 --retry-all-errors
+          https://lifebook-api-p2vn.onrender.com/readyz

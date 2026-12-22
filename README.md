@@ -2,7 +2,50 @@
 
 A privacy-first, AI-assisted personal life diary. Keep multiple independent diaries ("Lives"), capture memories by voice, video or writing, and let an assistant transcribe, summarise and answer questions about your life — with every entry encrypted per user.
 
-> Status: early development. See [docs/PROGRESS.md](docs/PROGRESS.md).
+**[Try the live demo](https://lifebookofours.netlify.app)**: no sign-up. You get a private, empty diary for 24 hours. It runs on free servers that sleep when unused, so the first start can take about a minute.
+
+[![CI](https://github.com/gamea333/life_book/actions/workflows/ci.yml/badge.svg)](https://github.com/gamea333/life_book/actions/workflows/ci.yml)
+
+## What it does
+
+- Record your voice or a video in the browser, upload a file, or write on a ruled page.
+- Speech becomes a transcript you can correct and play from any line. Days and weeks get summaries.
+- Search by word and by meaning, and ask questions. Answers come only from your entries and link to them.
+- AI is off until you agree to it. Locked diaries are encrypted in the browser, so the server cannot read them.
+
+## How it works
+
+```mermaid
+flowchart LR
+  B[Browser<br/>Next.js on Netlify]
+  A[API<br/>Fastify]
+  W[Worker<br/>BullMQ, ffmpeg]
+  P[(Postgres<br/>pgvector, RLS)]
+  R[(Redis)]
+  S[(Private S3 bucket)]
+  G[AI gateway<br/>Groq, Gemini]
+
+  B -- requests, live events --> A
+  B -- upload in parts --> S
+  A --> P
+  A --> R
+  R --> W
+  W --> P
+  W -- encrypted media --> S
+  W --> G
+  A --> G
+```
+
+In the live demo, the API, worker and Redis share one 512 MB container on Render, with Postgres on Neon and files on Backblaze B2.
+
+Decisions worth reading:
+
+- [A key per user](docs/adr/0004-envelope-encryption.md) encrypts entries, transcripts and recordings, and the database enforces row-level security.
+- [The AI gateway](docs/adr/0008-ai-gateway.md) keeps free budgets, falls back between providers and gives up on slow ones while someone waits.
+- [A private account per demo visitor](docs/adr/0021-guest-demo.md) instead of one shared demo.
+- [The whole backend in one small container](docs/adr/0020-small-server-profile.md), and [a website on another domain](docs/adr/0022-website-on-another-domain.md).
+
+What is built and what is not: [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Documentation
 
