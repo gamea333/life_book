@@ -47,11 +47,21 @@ export function DayPageView({ diaryId, initialDate }: { diaryId: string; initial
 
   const go = useCallback(
     (next: string) => {
-      if (!isLocalDate(next) || next === date) return;
+      if (!isLocalDate(next) || window.location.pathname === dayPath(diaryId, next)) return;
       setActiveEditor(null);
       window.history.pushState(null, '', dayPath(diaryId, next));
     },
-    [diaryId, date],
+    [diaryId],
+  );
+
+  // Counts from the address, which changes at once: a quick second press or click can come before
+  // the new page is drawn, when `date` is still the old day.
+  const turn = useCallback(
+    (days: 1 | -1) => {
+      const shown = window.location.pathname.split('/').at(-1) ?? '';
+      go(addDays(isLocalDate(shown) ? shown : date, days));
+    },
+    [go, date],
   );
 
   // ← and → turn pages, except where those keys already move a cursor, a slider or a menu.
@@ -61,13 +71,13 @@ export function DayPageView({ diaryId, initialDate }: { diaryId: string; initial
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (event.defaultPrevented) return;
       if (event.target instanceof Element && event.target.closest(ARROW_KEY_OWNERS)) return;
-      go(addDays(date, event.key === 'ArrowLeft' ? -1 : 1));
+      turn(event.key === 'ArrowLeft' ? -1 : 1);
     };
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
     };
-  }, [go, date]);
+  }, [turn]);
 
   // Have the neighbouring pages ready so a flip shows content at once.
   useEffect(() => {
@@ -115,7 +125,7 @@ export function DayPageView({ diaryId, initialDate }: { diaryId: string; initial
             aria-label="Previous day"
             aria-keyshortcuts="ArrowLeft"
             onClick={() => {
-              go(addDays(date, -1));
+              turn(-1);
             }}
           >
             <ChevronLeftIcon />
@@ -135,7 +145,7 @@ export function DayPageView({ diaryId, initialDate }: { diaryId: string; initial
             aria-label="Next day"
             aria-keyshortcuts="ArrowRight"
             onClick={() => {
-              go(addDays(date, 1));
+              turn(1);
             }}
           >
             <ChevronRightIcon />
