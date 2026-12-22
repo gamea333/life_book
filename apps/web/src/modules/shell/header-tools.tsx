@@ -35,14 +35,14 @@ export function HeaderTools() {
     <>
       <Button
         variant="outline"
-        className="text-muted-foreground w-full max-w-sm justify-start font-normal"
+        className="text-muted-foreground w-full max-w-sm min-w-0 shrink justify-start font-normal"
         aria-keyshortcuts="Control+K Meta+K"
         onClick={() => {
           setSearching(true);
         }}
       >
         <SearchIcon aria-hidden />
-        Search your diaries
+        <span className="truncate">Search your diaries</span>
         <kbd
           aria-hidden
           className="bg-muted ml-auto hidden rounded px-1.5 font-sans text-[10px] sm:inline"
@@ -52,6 +52,7 @@ export function HeaderTools() {
       </Button>
       <Button
         variant="ghost"
+        className="px-2.5 sm:px-4"
         aria-label="Ask your diaries"
         onClick={() => {
           setAsking(true);

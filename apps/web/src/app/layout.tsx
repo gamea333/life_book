@@ -1,12 +1,16 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { fontVariables } from '@/lib/fonts';
+import { SITE_DESCRIPTION, SITE_URL } from '@/lib/site';
 import { Providers } from './providers';
 import './globals.css';
 
 export const metadata: Metadata = {
   title: { default: 'Lifebook', template: '%s · Lifebook' },
-  description: 'A private, AI-assisted home for all your diaries.',
+  description: SITE_DESCRIPTION,
+  metadataBase: new URL(SITE_URL),
+  openGraph: { type: 'website', siteName: 'Lifebook', description: SITE_DESCRIPTION },
+  twitter: { card: 'summary_large_image' },
 };
 
 export const viewport: Viewport = {

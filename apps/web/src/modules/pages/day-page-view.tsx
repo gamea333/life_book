@@ -16,6 +16,9 @@ import { addDays, formatLongDate, isLocalDate, todayInIndia } from './local-date
 import { PageFlip, type FlipDirection } from './page-flip';
 import { prefetchDayPage } from './page-queries';
 
+const ARROW_KEY_OWNERS =
+  'input, textarea, select, audio, video, [contenteditable="true"], [role="slider"], [role="toolbar"], [role="menu"], [role="dialog"]';
+
 const dayPath = (diaryId: string, date: string) => `/diaries/${diaryId}/${date}`;
 
 /**
@@ -50,6 +53,21 @@ export function DayPageView({ diaryId, initialDate }: { diaryId: string; initial
     },
     [diaryId, date],
   );
+
+  // ← and → turn pages, except where those keys already move a cursor, a slider or a menu.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.defaultPrevented) return;
+      if (event.target instanceof Element && event.target.closest(ARROW_KEY_OWNERS)) return;
+      go(addDays(date, event.key === 'ArrowLeft' ? -1 : 1));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [go, date]);
 
   // Have the neighbouring pages ready so a flip shows content at once.
   useEffect(() => {
@@ -95,6 +113,7 @@ export function DayPageView({ diaryId, initialDate }: { diaryId: string; initial
             variant="outline"
             size="icon"
             aria-label="Previous day"
+            aria-keyshortcuts="ArrowLeft"
             onClick={() => {
               go(addDays(date, -1));
             }}
@@ -114,6 +133,7 @@ export function DayPageView({ diaryId, initialDate }: { diaryId: string; initial
             variant="outline"
             size="icon"
             aria-label="Next day"
+            aria-keyshortcuts="ArrowRight"
             onClick={() => {
               go(addDays(date, 1));
             }}

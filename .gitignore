@@ -34,6 +34,10 @@ pnpm-debug.log*
 # local data
 .data/
 
+# design tools for AI coding assistants (local only)
+.claude/
+.impeccable/
+
 # next.js
 next-env.d.ts
 playwright-report/
