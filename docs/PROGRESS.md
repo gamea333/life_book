@@ -46,7 +46,7 @@ Live demo on free hosts first (ADR 0020):
 - [x] 4.1 Small-server profile — one container with Redis, API and worker, tested at 512 MB and 0.1 CPU; `render.yaml`; current AI models.
 - [x] 4.2 Guest demo — ADR 0021. `/try` gives each visitor a private, empty account for 24 hours, with an AI choice, one-minute recordings and optional sample entries; `expire_demos` deletes it afterwards. Fake AI only so far.
 - [x] 4.3 Website for the live demo — ADR 0022. Landing page at `/`; sign-in through the website's own address; "Starting your demo" while the server wakes, without losing a returning visitor's session; no sign-up on the live demo; privacy wording for cloud search; `apps/web/netlify.toml`. Not yet tried on Netlify itself (4.4).
-- [ ] 4.4 Deploy to Render, Neon and Netlify; README with the live link
+- [x] 4.4 Deploy to Render, Neon and Netlify; README with the live link — checked on the live site as a guest: writing, a voice note, a recorded video, a photo with a caption, search, answers that link to their source, and ending the demo. Not yet seen: a visit that wakes the sleeping server, and the daily wake-up workflow running on its schedule.
 - [x] 4.5 Quick capture, photos and Indian time — ADR 0023. e2e on a device set to Los Angeles: writing, a voice note and a photo with a caption are saved from the home page to today's page in India; the photo arrives redrawn at 2048 px and its caption can be edited in place.
 
 Later, on a larger server:
