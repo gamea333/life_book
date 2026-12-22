@@ -12,6 +12,8 @@ export const TEXT_ANALYSIS_DEBOUNCE_MS = 2 * 60_000;
 export interface RoutingOptions {
   /** Shorter where visitors wait to see their entry analysed (the live demo). */
   textAnalysisDebounceMs?: number;
+  /** Also notify the user's phones. Off until a push service is connected (Phase 6.4). */
+  push?: boolean;
 }
 
 /**
@@ -22,7 +24,30 @@ export interface RoutingOptions {
 export function jobsForEvent(
   event: OutboxEvent,
   eventId: number,
-  { textAnalysisDebounceMs = TEXT_ANALYSIS_DEBOUNCE_MS }: RoutingOptions = {},
+  { textAnalysisDebounceMs = TEXT_ANALYSIS_DEBOUNCE_MS, push = false }: RoutingOptions = {},
+): JobRequest[] {
+  const notice = push ? pushJobFor(event, eventId) : null;
+  return [...pipelineJobs(event, eventId, textAnalysisDebounceMs), ...(notice ? [notice] : [])];
+}
+
+/** News worth a phone notification: an entry finished or failed, a summary or an export is ready. */
+function pushJobFor(event: OutboxEvent, eventId: number): JobRequest | null {
+  const live = liveEventFor(event);
+  if (!live) return null;
+  if (
+    live.event.type === 'entry.status_changed' &&
+    live.event.status !== 'READY' &&
+    live.event.status !== 'FAILED'
+  ) {
+    return null;
+  }
+  return { name: 'send_push', id: jobId('send_push', eventId), data: live };
+}
+
+function pipelineJobs(
+  event: OutboxEvent,
+  eventId: number,
+  textAnalysisDebounceMs: number,
 ): JobRequest[] {
   switch (event.type) {
     case 'media.uploaded':

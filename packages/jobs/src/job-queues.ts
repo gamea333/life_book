@@ -8,6 +8,8 @@ import {
   type EntryJobData,
   type EntryJobName,
   type JobName,
+  type NotifyJobData,
+  type NotifyJobName,
   type SummaryJobData,
   type SummaryJobName,
   type SystemJobData,
@@ -39,6 +41,7 @@ export type JobRequest =
   | { name: EntryJobName; id: string; data: EntryJobData; delayMs?: number; debounce?: Debounce }
   | { name: SummaryJobName; id: string; data: SummaryJobData; delayMs?: number; debounce?: never }
   | { name: AccountJobName; id: string; data: AccountJobData; delayMs?: number; debounce?: never }
+  | { name: NotifyJobName; id: string; data: NotifyJobData; delayMs?: number; debounce?: never }
   | { name: SystemJobName; id: string; data: SystemJobData; delayMs?: number; debounce?: never };
 
 /** Adds the current trace context to job data so the worker continues the same trace. */

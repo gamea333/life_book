@@ -1,6 +1,7 @@
+import { DEVICE_FIELDS, type UserCipher } from '@lifebook/crypto';
 import { schema, type Transaction } from '@lifebook/db';
-import type { DeviceResponse } from '@lifebook/shared';
-import { desc, isNull } from 'drizzle-orm';
+import { AppError, type DeviceResponse } from '@lifebook/shared';
+import { desc, eq, isNull } from 'drizzle-orm';
 
 const { devices } = schema;
 
@@ -22,4 +23,23 @@ export async function listDevices(
     createdAt: d.createdAt.toISOString(),
     current: d.id === currentDeviceId,
   }));
+}
+
+/** Stores (encrypted) or, with null, forgets where this phone receives notifications. */
+export async function setPushToken(
+  tx: Transaction,
+  cipher: UserCipher,
+  deviceId: string,
+  token: string | null,
+): Promise<void> {
+  const [device] = await tx.select().from(devices).where(eq(devices.id, deviceId));
+  // Browsers get live events over GET /events instead.
+  if (device?.platform === 'web') throw new AppError('BAD_REQUEST', 'Only phones take push tokens');
+  await tx
+    .update(devices)
+    .set({
+      pushTokenEnc: cipher.encryptNullable(DEVICE_FIELDS.pushToken, deviceId, token),
+      keyVersion: cipher.keyVersion,
+    })
+    .where(eq(devices.id, deviceId));
 }

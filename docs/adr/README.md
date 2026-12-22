@@ -27,6 +27,7 @@ One file per decision: `NNNN-short-title.md`, using the template below. ADRs are
 | [0021](0021-guest-demo.md)                           | A private guest account for every demo visitor                            | Accepted |
 | [0022](0022-website-on-another-domain.md)            | A website and an API on different free domains                            | Accepted |
 | [0023](0023-quick-capture-and-photos.md)             | Quick capture on the home page, photo entries and Indian time             | Accepted |
+| [0024](0024-offline-sync-feed.md)                    | Offline sync: a change feed that never skips                              | Accepted |
 
 ## Template
 

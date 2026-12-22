@@ -5,7 +5,7 @@ import { createTenant } from '../test/tenant-fixture';
 import { isolatedDatabase } from '../test/isolated-database';
 import { createDatabase } from './client';
 import { purgeDeleted } from './purge';
-import { chunks, diaries, entries, idempotencyKeys, transcripts } from './schema';
+import { chunks, diaries, entries, idempotencyKeys, syncChanges, transcripts } from './schema';
 
 const urls = await isolatedDatabase();
 const owner = createDatabase({ url: urls.ownerUrl, maxConnections: 2 });
@@ -40,8 +40,19 @@ describe('purgeDeleted', () => {
       createdAt: daysAgo(2),
     });
 
+    const oldChange = {
+      userId: untouched,
+      entityType: 'entry',
+      entityId: randomUUID(),
+      op: 'delete' as const,
+    };
+    await owner.db.insert(syncChanges).values([
+      { ...oldChange, changedAt: daysAgo(32) },
+      { ...oldChange, changedAt: daysAgo(30) },
+    ]);
+
     const result = await purgeDeleted(app.db);
-    expect(result).toMatchObject({ diaries: 1, idempotencyKeys: 1 });
+    expect(result).toMatchObject({ diaries: 1, idempotencyKeys: 1, syncChanges: 1 });
 
     const count = async (
       table: typeof diaries | typeof entries | typeof transcripts | typeof chunks,
@@ -70,6 +81,7 @@ describe('purgeDeleted', () => {
       diaries: 0,
       entries: 0,
       idempotencyKeys: 0,
+      syncChanges: 0,
     });
   });
 });

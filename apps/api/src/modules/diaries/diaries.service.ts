@@ -40,7 +40,7 @@ function lockOf(row: DiaryRow): DiaryLock | null {
   };
 }
 
-function toResponse(row: DiaryRow, cipher: UserCipher): DiaryResponse {
+export function toDiaryResponse(row: DiaryRow, cipher: UserCipher): DiaryResponse {
   return {
     id: row.id,
     name: cipher.decrypt(NAME, row.id, row.nameEnc, row.keyVersion),
@@ -74,7 +74,7 @@ function fieldsFromPut(body: PutDiaryRequest): DiaryFields {
 }
 
 function currentFields(row: DiaryRow, cipher: UserCipher): DiaryFields {
-  const { name, template, icon, color, theme, aiEnabled } = toResponse(row, cipher);
+  const { name, template, icon, color, theme, aiEnabled } = toDiaryResponse(row, cipher);
   return { name, template, icon, color, theme, aiEnabled };
 }
 
@@ -124,7 +124,7 @@ async function applyFields(
   next: DiaryFields,
   baseVersion: number | undefined,
 ): Promise<DiaryResponse> {
-  if (sameFields(currentFields(row, cipher), next)) return toResponse(row, cipher);
+  if (sameFields(currentFields(row, cipher), next)) return toDiaryResponse(row, cipher);
   if (baseVersion !== row.version) throw new VersionConflictError(row.version);
   // A locked diary's content is unreadable to the server, so AI can never be turned on.
   if (row.locked && next.aiEnabled)
@@ -145,7 +145,7 @@ async function applyFields(
     .where(eq(diaries.id, row.id))
     .returning();
   await recordSyncChange(tx, row.userId, 'diary', row.id, 'upsert');
-  return toResponse(updated as DiaryRow, cipher);
+  return toDiaryResponse(updated as DiaryRow, cipher);
 }
 
 export async function listDiaries(tx: Transaction, cipher: UserCipher): Promise<DiaryResponse[]> {
@@ -154,7 +154,7 @@ export async function listDiaries(tx: Transaction, cipher: UserCipher): Promise<
     .from(diaries)
     .where(isNull(diaries.deletedAt))
     .orderBy(asc(diaries.sortOrder), asc(diaries.createdAt));
-  return rows.map((row) => toResponse(row, cipher));
+  return rows.map((row) => toDiaryResponse(row, cipher));
 }
 
 /** Create-or-replace with a client id (DIA-1). Must run inside withUser(userId). */
@@ -189,7 +189,7 @@ export async function putDiary(
     .returning();
   if (created) {
     await recordSyncChange(tx, userId, 'diary', id, 'upsert');
-    return toResponse(created, cipher);
+    return toDiaryResponse(created, cipher);
   }
 
   // The id exists: either ours (update) or, invisible through RLS, another user's (404).
@@ -224,7 +224,7 @@ export async function setArchived(
   archived: boolean,
 ): Promise<DiaryResponse> {
   const row = await requireDiaryForUpdate(tx, id);
-  if ((row.archivedAt !== null) === archived) return toResponse(row, cipher);
+  if ((row.archivedAt !== null) === archived) return toDiaryResponse(row, cipher);
 
   const [updated] = await tx
     .update(diaries)
@@ -232,7 +232,7 @@ export async function setArchived(
     .where(eq(diaries.id, id))
     .returning();
   await recordSyncChange(tx, row.userId, 'diary', id, 'upsert');
-  return toResponse(updated as DiaryRow, cipher);
+  return toDiaryResponse(updated as DiaryRow, cipher);
 }
 
 /**
@@ -294,7 +294,7 @@ export async function lockDiaryWith(
   if (row.locked) {
     const current = lockOf(row);
     if (current && JSON.stringify(current) === JSON.stringify({ ...current, ...lock })) {
-      return toResponse(row, cipher);
+      return toDiaryResponse(row, cipher);
     }
     throw new AppError('DIARY_LOCKED', 'This diary is already locked');
   }
@@ -325,5 +325,5 @@ export async function lockDiaryWith(
     .where(eq(diaries.id, id))
     .returning();
   await recordSyncChange(tx, row.userId, 'diary', id, 'upsert');
-  return toResponse(updated as DiaryRow, cipher);
+  return toDiaryResponse(updated as DiaryRow, cipher);
 }

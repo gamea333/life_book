@@ -35,3 +35,7 @@ export const SUMMARY_FIELDS = {
 export const DIARY_FIELDS = {
   name: { table: 'diaries', column: 'name_enc', purpose: 'content' },
 } as const satisfies Record<string, EncryptedField>;
+
+export const DEVICE_FIELDS = {
+  pushToken: { table: 'devices', column: 'push_token_enc', purpose: 'content' },
+} as const satisfies Record<string, EncryptedField>;

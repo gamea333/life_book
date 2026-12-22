@@ -21,3 +21,7 @@ export const deviceResponseSchema = z.object({
 export type DeviceResponse = z.infer<typeof deviceResponseSchema>;
 
 export const deviceListResponseSchema = z.object({ items: z.array(deviceResponseSchema) });
+
+/** The address the phone's push service gave this app (Firebase registration token). */
+export const pushTokenRequestSchema = z.object({ token: z.string().min(16).max(4096) });
+export type PushTokenRequest = z.infer<typeof pushTokenRequestSchema>;

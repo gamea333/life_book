@@ -1,3 +1,4 @@
+import { serverEventSchema } from '@lifebook/shared';
 import { z } from 'zod';
 import type { QueueName } from './queues';
 
@@ -17,6 +18,7 @@ export const JOB_QUEUES = {
   expire_demos: 'maintenance',
   export_account: 'account',
   delete_account: 'account',
+  send_push: 'notify',
 } as const satisfies Record<string, QueueName>;
 
 export type JobName = keyof typeof JOB_QUEUES;
@@ -33,8 +35,15 @@ export type SummaryJobName = (typeof SUMMARY_JOBS)[number];
 export const ACCOUNT_JOBS = ['export_account', 'delete_account'] as const;
 export type AccountJobName = (typeof ACCOUNT_JOBS)[number];
 
+/** Jobs that notify one user's phones. */
+export const NOTIFY_JOBS = ['send_push'] as const;
+export type NotifyJobName = (typeof NOTIFY_JOBS)[number];
+
 /** Jobs that sweep across users on a schedule. */
-export type SystemJobName = Exclude<JobName, EntryJobName | SummaryJobName | AccountJobName>;
+export type SystemJobName = Exclude<
+  JobName,
+  EntryJobName | SummaryJobName | AccountJobName | NotifyJobName
+>;
 
 /** W3C trace context carried from the code that caused the job (not content). */
 const traceSchema = { traceparent: z.string().max(128).optional() };
@@ -63,6 +72,14 @@ export const accountJobDataSchema = z.object({
   ...traceSchema,
 });
 export type AccountJobData = z.infer<typeof accountJobDataSchema>;
+
+export const notifyJobDataSchema = z.object({
+  userId: z.uuid(),
+  /** What happened: ids and statuses only. The phone shows a fixed text for each type. */
+  event: serverEventSchema,
+  ...traceSchema,
+});
+export type NotifyJobData = z.infer<typeof notifyJobDataSchema>;
 
 export const systemJobDataSchema = z.object(traceSchema);
 export type SystemJobData = z.infer<typeof systemJobDataSchema>;

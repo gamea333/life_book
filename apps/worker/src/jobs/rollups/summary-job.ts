@@ -6,7 +6,13 @@ import {
   type CallContext,
 } from '@lifebook/ai-gateway';
 import { SUMMARY_FIELDS, UserCipher, type KeyService } from '@lifebook/crypto';
-import { appendOutboxEvent, schema, withUser, type Transaction } from '@lifebook/db';
+import {
+  appendOutboxEvent,
+  recordSyncChange,
+  schema,
+  withUser,
+  type Transaction,
+} from '@lifebook/db';
 import { summaryJobDataSchema, type SummaryJobData, type SummaryJobName } from '@lifebook/jobs';
 import type { SummaryContent, SummaryPeriod } from '@lifebook/shared';
 import { and, eq, isNull } from 'drizzle-orm';
@@ -174,6 +180,7 @@ export abstract class SummaryJobProcessor<I> extends JobProcessor<SummaryJobData
         generatedAt: new Date(),
       })
       .where(eq(summaries.id, row.id));
+    await recordSyncChange(tx, data.userId, 'summary', row.id, 'upsert');
     await appendOutboxEvent(tx, {
       type: 'summary.ready',
       userId: data.userId,

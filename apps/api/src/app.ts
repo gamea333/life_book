@@ -24,10 +24,12 @@ import { searchRoutes } from './modules/search/search.routes';
 import { settingsRoutes } from './modules/settings/settings.routes';
 import { entryProcessingRoutes } from './modules/entry-processing/entry-processing.routes';
 import { summariesRoutes } from './modules/summaries/summaries.routes';
+import { syncRoutes } from './modules/sync/sync.routes';
 import { transcriptsRoutes } from './modules/transcripts/transcripts.routes';
 import { uploadsRoutes } from './modules/uploads/uploads.routes';
 import { authenticatePlugin } from './plugins/authenticate';
 import { clientIpPlugin } from './plugins/client-ip';
+import { clientVersionPlugin } from './plugins/client-version';
 import { errorHandlerPlugin } from './plugins/error-handler';
 import { openApiPlugin } from './plugins/openapi';
 import { DEFAULT_RATE_LIMITS, rateLimitPlugin, type RateLimits } from './plugins/rate-limit';
@@ -77,6 +79,7 @@ export async function buildApp({
   await app.register(errorHandlerPlugin);
   await app.register(securityPlugin, { allowedOrigins: [config.APP_URL] });
   await app.register(clientIpPlugin, { webProxySecret: config.WEB_PROXY_SECRET });
+  await app.register(clientVersionPlugin);
   await app.register(openApiPlugin, { exposeUi: config.NODE_ENV === 'development' });
   await app.register(cookie);
   await app.register(rateLimitPlugin, { redis: services.redis, nameSpace: rateLimitNamespace });
@@ -116,11 +119,12 @@ export async function buildApp({
         tokens: services.exportTokens,
       });
       await v1.register(aiRoutes, { gateway: services.gateway });
-      await v1.register(devicesRoutes, { db, auth });
+      await v1.register(devicesRoutes, { db, auth, keyService: services.keyService });
       const content = { db, keyService: services.keyService };
       await v1.register(demoRoutes, content);
       await v1.register(diariesRoutes, content);
       await v1.register(entriesRoutes, content);
+      await v1.register(syncRoutes, content);
       await v1.register(transcriptsRoutes, content);
       await v1.register(entryProcessingRoutes, { ...content, gateway: services.gateway });
       await v1.register(searchRoutes, {

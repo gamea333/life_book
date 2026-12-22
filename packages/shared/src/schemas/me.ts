@@ -11,6 +11,8 @@ export const meResponseSchema = z.object({
   aiConsent: z.boolean(),
   /** When a guest's demo ends and everything in it is deleted; null for normal accounts. */
   demoExpiresAt: z.iso.datetime().nullable(),
+  /** Older phone apps must update before they can go on (scenario M3). */
+  minimumSupportedClient: z.object({ android: z.string(), ios: z.string() }),
   createdAt: z.iso.datetime(),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;

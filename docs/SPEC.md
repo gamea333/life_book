@@ -2,7 +2,7 @@
 ## Complete Project Specification, Architecture & Phased Build Plan
 
 > **Working name:** Lifebook (rename freely; search-replace `lifebook`).
-> **Version:** 1.26 — December 2026 (see Changelog at the end)
+> **Version:** 1.27 — December 2026 (see Changelog at the end)
 > **Goal:** A production-grade, privacy-first, AI-assisted multi-diary platform that is **web-first now**, **mobile-app (APK) ready by design**, runs on **₹0 / free tiers**, and is strong enough to showcase on a resume.
 
 ---
@@ -815,7 +815,7 @@ CREATE POLICY entries_owner ON entries
 | PATCH | /me | displayName, timezone, locale |
 | GET | /devices | list |
 | DELETE | /devices/{id} | revoke |
-| PUT | /devices/{id}/push-token | mobile push token |
+| PUT/DELETE | /devices/current/push-token | this phone's push token |
 
 ### 12.2 Diaries
 | Method | Path | Notes |
@@ -1972,6 +1972,7 @@ Create one file per decision in `docs/adr/NNNN-title.md` (Context → Decision �
 
 | Version | Date | Change |
 |---|---|---|
+| 1.27 | 2026-12-22 | Offline sync (ADR 0024): `GET /sync` sends a snapshot, then diaries, entries and summaries changed after the cursor, with deletions; `/devices/current/push-token`; `minimumSupportedClient` in `/me` and 426 for older apps; `purge_deleted` trims the feed after 31 days (migration 0014). Web polish (2.9): installable app, error pages, arrow keys turn pages. |
 | 1.26 | 2026-12-22 | Quick capture on the home page, photo entries with a caption, and Indian time everywhere in the web app (ADR 0023): `image` uploads with `caption`, media kind `photo` (migration 0013), ENT-14, ENT-15; ENT-13, AUTH-7 and D9 changed. |
 | 1.25 | 2026-12-22 | First fixes from the live demo: with someone waiting (`interactive` lane), a provider that takes over 20 s (`interactiveTimeoutSeconds`) gives way to the next; the live demo answers questions with Groq first, and `ask@v3` insists on a source for every sentence and on repeating dates as written (Groq left out sources and worked out wrong dates); `TRUST_PROXY_HOPS` set for Render. |
 | 1.24 | 2026-12-22 | Website ready for the live demo (ADR 0022): landing page, sign-in requests go through the website (`/v1/auth/*` proxy) so the refresh cookie stays first-party on free domains, `WEB_PROXY_SECRET` for per-visitor limits, waiting for a sleeping server without losing the session, `SIGN_UP` switch, privacy wording for cloud search, `apps/web/netlify.toml`. |

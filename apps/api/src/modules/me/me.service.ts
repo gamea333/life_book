@@ -1,6 +1,7 @@
 import { schema, type Transaction } from '@lifebook/db';
 import { AppError, type MeResponse, type UpdateMeRequest } from '@lifebook/shared';
 import { eq } from 'drizzle-orm';
+import { MINIMUM_SUPPORTED_CLIENT } from '../../lib/minimum-client';
 
 const { users } = schema;
 
@@ -17,6 +18,7 @@ export async function getMe(tx: Transaction, userId: string): Promise<MeResponse
     emailVerified: user.emailVerifiedAt !== null,
     aiConsent: user.aiConsent,
     demoExpiresAt: user.demoExpiresAt?.toISOString() ?? null,
+    minimumSupportedClient: MINIMUM_SUPPORTED_CLIENT,
     createdAt: user.createdAt.toISOString(),
   };
 }

@@ -24,6 +24,7 @@ import type {
   SearchResponse,
   SummaryListQuery,
   SummaryListResponse,
+  SyncResponse,
   TranscriptResponse,
   UpdateTranscriptRequest,
   DayPageResponse,
@@ -129,7 +130,15 @@ export function createApiClient(options: TransportOptions) {
     devices: {
       list: () => http.request<{ items: DeviceResponse[] }>('GET', '/v1/devices'),
       revoke: (id: string) => http.request<undefined>('DELETE', `/v1/devices/${id}`),
+      /** Phones only: where this device receives notifications; null stops them. */
+      setPushToken: (token: string | null) =>
+        token === null
+          ? http.request<undefined>('DELETE', '/v1/devices/current/push-token')
+          : http.request<undefined>('PUT', '/v1/devices/current/push-token', { body: { token } }),
     },
+    /** Changes since `cursor`, or everything without one; repeat while `hasMore`. */
+    sync: (cursor?: string) =>
+      http.request<SyncResponse>('GET', '/v1/sync', cursor ? { query: { cursor } } : {}),
     diaries: {
       list: () => http.request<DiaryListResponse>('GET', '/v1/diaries'),
       put: (id: string, body: PutDiaryInput) =>
