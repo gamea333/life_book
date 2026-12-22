@@ -2,7 +2,14 @@
 
 A privacy-first, AI-assisted personal life diary. Keep multiple independent diaries ("Lives"), capture memories by voice, video, photo or writing, and let an assistant transcribe, summarise and answer questions about your life — with every entry encrypted per user.
 
-**[Try the live demo](https://lifebookofours.netlify.app)**: no sign-up. You get a private, empty diary for 24 hours. It runs on free servers that sleep when unused, so the first start can take about a minute.
+## Live links
+
+| What        | Link                                                                                                                                 |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Website     | **[lifebookofours.netlify.app](https://lifebookofours.netlify.app)**                                                                 |
+| Backend API | [lifebook-api-p2vn.onrender.com](https://lifebook-api-p2vn.onrender.com/readyz) (opens its live status: database, Redis and storage) |
+
+No sign-up needed: choose the demo and you get a private, empty diary for 24 hours. It runs on free servers that sleep when unused, so the first start can take about a minute.
 
 [![CI](https://github.com/gamea333/life_book/actions/workflows/ci.yml/badge.svg)](https://github.com/gamea333/life_book/actions/workflows/ci.yml)
 
